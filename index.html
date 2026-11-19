@@ -72,6 +72,37 @@ button{cursor:pointer}button:disabled{opacity:.55}
 .steps img{display:block;max-width:100%;max-height:340px;border-radius:9px;margin-top:6px;border:1px solid #dde4ea;cursor:zoom-in}
 .caution{margin-top:8px;background:#fdeeec;color:#8f1d14;border-radius:8px;padding:8px 10px;font-weight:650;white-space:pre-wrap}
 .desc{font-size:16px;line-height:1.6;white-space:pre-wrap}
+.iplace{margin-top:6px;font-size:18px;font-weight:800;color:#1f2a33;line-height:1.5}
+.iplace .plab{display:inline-block;font-size:13px;font-weight:800;color:#fff;background:#1f5a8a;border-radius:6px;padding:1px 7px;margin-right:6px;vertical-align:2px}
+.iplace .cond{font-weight:650;color:#7a4c06}
+.procs{list-style:none;margin:8px 0 0;padding:0}
+.procs li{margin:6px 0;padding:8px 10px;background:#f6f9fb;border-radius:9px;font-size:17px;line-height:1.55}
+.procs li .pn{font-weight:800;font-size:18px}
+.procs li .pt{display:block;white-space:pre-wrap;color:#3b4852;margin-top:2px}
+.procs li img{display:block;max-width:100%;max-height:340px;border-radius:9px;margin-top:6px;border:1px solid #dde4ea;cursor:zoom-in}
+.emph{margin-top:8px;border:2px solid #b42318;background:#fff4f2;color:#8f1d14;border-radius:9px;padding:8px 10px;font-size:17px;font-weight:800;white-space:pre-wrap}
+.ploc{font-size:14px;color:#3b4852;font-weight:650;margin-top:2px}
+/* 場所を選ぶ */
+.hbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.hbtns button{padding:9px 12px;border:2px solid #c9d4dd;border-radius:9px;background:#fff;font-size:16px;font-weight:800;color:#1f2a33}
+.hbtns button.on{background:#1f5a8a;border-color:#1f5a8a;color:#fff}
+.hbox{border:1px solid #dde4ea;border-radius:10px;padding:8px 10px;margin-top:8px;background:#fff}
+.hbox .parts{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.hbox .part{display:inline-flex;align-items:center;gap:4px;background:#e6eef6;color:#1f5a8a;border-radius:20px;padding:4px 4px 4px 10px;font-weight:800}
+.hbox .part button{border:0;background:#fff;color:#b42318;border-radius:50%;width:24px;height:24px;font-weight:800;padding:0}
+.hbox .names2{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.hbox .names2 button{padding:6px 10px;border:1px solid #b6c2cc;border-radius:20px;background:#fff;font-size:15px;font-weight:700;color:#1f2a33}
+.hbox .names2 button.on{background:#e6eef6;border-color:#1f5a8a;color:#1f5a8a}
+.rng{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.rng select{width:auto;min-height:40px;padding:4px 6px;font-size:16px}
+.rng button{padding:7px 10px;border:1px solid #1f5a8a;border-radius:8px;background:#fff;color:#1f5a8a;font-weight:700;font-size:15px}
+.stepChk{display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border:1px solid #dde4ea;border-radius:9px;margin-top:6px;background:#fff;font-weight:650}
+.stepChk input{margin-top:2px}
+.stepChk .note{display:block;font-weight:400}
+.hsRow{display:grid;grid-template-columns:80px 1fr 1fr 90px;gap:6px;align-items:center;margin-top:8px}
+.hsRow input{min-height:42px;padding:8px;font-size:16px}
+.plRow{display:grid;grid-template-columns:90px 1fr 1fr auto auto;gap:6px;align-items:center;margin-top:8px}
+.plRow input,.plRow select{min-height:42px;padding:6px 8px;font-size:16px}
 .done{font-size:15px;font-weight:700;color:#2f7d4a;text-align:center;margin-top:12px}
 /* 退勤の報告 */
 .prog{border:1px solid #dde4ea;border-radius:12px;padding:10px 12px;margin-top:10px}
@@ -140,7 +171,8 @@ td.n,th.n{text-align:center;white-space:nowrap}
 #zoom{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:96;padding:10px}
 #zoom.on{display:flex}
 #zoom img{max-width:100%;max-height:100%;border-radius:8px}
-@media(max-width:520px){body{padding:0 9px 30px}.bar{margin:0 -9px;padding:10px 9px}.card{padding:12px}.row{gap:8px}.names{grid-template-columns:repeat(2,1fr)}.ckRow{grid-template-columns:1fr 110px}}
+@media(max-width:520px){body{padding:0 9px 30px}.bar{margin:0 -9px;padding:10px 9px}.card{padding:12px}.row{gap:8px}.names{grid-template-columns:repeat(2,1fr)}.ckRow{grid-template-columns:1fr 110px}
+  .hsRow{grid-template-columns:64px 1fr 80px}.hsRow .sp{grid-column:1/-1}.plRow{grid-template-columns:80px 1fr}.plRow .wide{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -250,6 +282,7 @@ td.n,th.n{text-align:center;white-space:nowrap}
       <button type="button" data-tab="day">打刻と報告</button>
       <button type="button" data-tab="month">月の集計</button>
       <button type="button" data-tab="tpl">テンプレート</button>
+      <button type="button" data-tab="place">場所</button>
       <button type="button" data-tab="staff">従業員</button>
       <button type="button" data-tab="set">チェック項目・設定</button>
     </div>
@@ -305,6 +338,22 @@ td.n,th.n{text-align:center;white-space:nowrap}
         <button class="primary" type="button" id="tplNew">＋ 新しいテンプレート</button>
       </div>
       <div class="card" id="tplEdit" style="display:none"></div>
+    </div>
+
+    <div class="atab" id="t-place" style="display:none">
+      <div class="card">
+        <h2>ハウスとベッド</h2>
+        <div class="note">ベッドは入口に近いほうが1番。通路は、通路1がベッド1の手前、通路2がベッド1と2の間です（端の通路も数えます）。北と南に分かれるハウスは、片側の本数を入れてください（北 N1〜、南 S1〜）。</div>
+        <div id="hsList"></div>
+        <button class="sub" type="button" id="hsAdd">＋ ハウスを追加</button>
+      </div>
+      <div class="card">
+        <h2>ハウスの中の区分け</h2>
+        <div class="note">品種ごとの場所などに名前を付けておくと、指示書で選べます。メモには「N1〜N10」など、どこかを書いておけます。</div>
+        <div id="plList"></div>
+        <button class="sub" type="button" id="plAdd">＋ 区分けを追加</button>
+        <button class="primary" type="button" id="placeSave">場所を保存</button>
+      </div>
     </div>
 
     <div class="atab" id="t-staff" style="display:none">
@@ -521,27 +570,40 @@ function renderMe() {
 function instHtml(it, i) {
   var html = '<div class="inst p' + it.priority + '"><div class="ihead"><span class="pri p' + it.priority + '">' + PRI[it.priority] + '</span>' +
     '<span class="to' + (it.to === '全員' ? '' : ' me') + '">' + (it.to === '全員' ? '全員へ' : 'あなたへ') + '</span></div>';
+  html += placeHtml(it);
   if (it.name) html += '<div class="iname">' + esc(it.name) + '</div>' + (it.text ? '<div class="itext">' + esc(it.text) + '</div>' : '');
   else html += '<div class="iname" style="white-space:pre-wrap">' + esc(it.text) + '</div>';
-  if (it.tpl && (it.tpl.desc || it.tpl.steps.length || it.tpl.caution)) {
-    html += '<button class="sub sm" type="button" data-steps="' + i + '">手順と図解を見る</button><div class="steps" id="steps' + i + '" style="display:none">' + stepsHtml(it.tpl) + '</div>';
-  }
+  var t = it.tpl;
+  // 工程（その日に選んだものだけ）。やり方は最初から見せ、図解は押すと開く
+  if (t && t.steps.length) html += '<ul class="procs">' + t.steps.map(function (s, j) {
+    var nm = s.n || '', tx = s.t || '';
+    if (!nm) { nm = tx.split('\n')[0]; tx = tx.split('\n').slice(1).join('\n'); }
+    return '<li><span class="pn">→ ' + esc(nm) + '</span>' + (tx ? '<span class="pt">' + esc(tx) + '</span>' : '') +
+      (s.p ? '<button class="sub sm" type="button" data-ph="' + i + '-' + j + '">図解を見る</button><img id="ph' + i + '-' + j + '" style="display:none" data-src="' + photoUrl(s.p, 800) + '" data-zoom="' + photoUrl(s.p, 2000) + '" alt="図解">' : '') + '</li>';
+  }).join('') + '</ul>';
+  if (it.emph) html += '<div class="emph">★ ' + esc(it.emph) + '</div>';
+  if (t && t.caution) html += '<div class="caution">⚠ ' + esc(t.caution) + '</div>';
+  if (t && t.desc) html += '<button class="sub sm" type="button" data-steps="' + i + '">作業の説明を見る</button><div class="steps" id="steps' + i + '" style="display:none"><div class="desc">' + esc(t.desc) + '</div></div>';
   return html + '</div>';
 }
-function stepsHtml(t) {
-  var h = t.desc ? '<div class="desc">' + esc(t.desc) + '</div>' : '';
-  if (t.steps.length) h += '<ol>' + t.steps.map(function (s) {
-    return '<li>' + esc(s.t || '') + (s.p ? '<img src="' + photoUrl(s.p, 800) + '" data-zoom="' + photoUrl(s.p, 2000) + '" alt="図解" loading="lazy">' : '') + '</li>';
-  }).join('') + '</ol>';
-  if (t.caution) h += '<div class="caution">⚠ ' + esc(t.caution) + '</div>';
-  return h;
+function placeHtml(it) {
+  if (!it.place && !it.cond) return '';
+  return '<div class="iplace"><span class="plab">場所</span>' + esc(it.place || '') + (it.cond ? '<span class="cond">（' + esc(it.cond) + '）</span>' : '') + '</div>';
 }
 $('meInst').addEventListener('click', function (e) {
+  var p = e.target.closest('[data-ph]');
+  if (p) {
+    var img = $('ph' + p.dataset.ph), open = img.style.display === 'none';
+    if (open && !img.src) img.src = img.dataset.src;
+    img.style.display = open ? '' : 'none';
+    p.textContent = open ? '図解を閉じる' : '図解を見る';
+    return;
+  }
   var b = e.target.closest('[data-steps]');
   if (!b) return;
-  var box = $('steps' + b.dataset.steps), open = box.style.display === 'none';
-  box.style.display = open ? '' : 'none';
-  b.textContent = open ? '手順と図解を閉じる' : '手順と図解を見る';
+  var box = $('steps' + b.dataset.steps), show2 = box.style.display === 'none';
+  box.style.display = show2 ? '' : 'none';
+  b.textContent = show2 ? '説明を閉じる' : '作業の説明を見る';
 });
 $('meActs').addEventListener('click', function (e) {
   var b = e.target.closest('[data-act]');
@@ -566,11 +628,16 @@ function done(msg) { $('doneMsg').textContent = msg; show('done'); }
 // ---- 退勤の報告 ----
 var outProg = [];
 function openOut() {
-  outProg = me.items.map(function (it) { return {name: it.name || it.text.split('\n')[0], priority: it.priority, status: '', note: ''}; });
+  outProg = me.items.map(function (it) {
+    return {name: it.name || it.text.split('\n')[0], place: it.place || '', priority: it.priority, status: '', note: '',
+      steps: it.tpl ? it.tpl.steps.map(function (s) { return s.n || String(s.t || '').split('\n')[0]; }) : []};
+  });
   $('outTitle').textContent = me.name + 'さんの退勤の報告';
   $('outProgCard').style.display = outProg.length ? '' : 'none';
   $('outProg').innerHTML = outProg.map(function (p, i) {
-    return '<div class="prog"><div class="ihead"><span class="pri p' + p.priority + '">' + PRI[p.priority] + '</span></div><div class="iname" style="font-size:18px">' + esc(p.name) + '</div>' +
+    return '<div class="prog"><div class="ihead"><span class="pri p' + p.priority + '">' + PRI[p.priority] + '</span></div>' +
+      (p.place ? '<div class="ploc">場所：' + esc(p.place) + '</div>' : '') + '<div class="iname" style="font-size:18px">' + esc(p.name) + '</div>' +
+      (p.steps.length ? '<div class="ploc">→ ' + p.steps.map(esc).join('　→ ') + '</div>' : '') +
       '<div class="seg" data-i="' + i + '">' + PROGRESS.map(function (s) { return '<button type="button" data-st="' + s + '">' + s + '</button>'; }).join('') + '</div>' +
       '<input type="text" data-note="' + i + '" placeholder="ひとこと（あれば）例：3番は明日やります"></div>';
   }).join('');
@@ -599,7 +666,7 @@ $('outBtn').addEventListener('click', function () {
   var go = warn.length ? ask(warn.join('\n') + '\nこのまま退勤しますか？', 'このまま退勤する', '戻って入れる') : Promise.resolve(true);
   go.then(function (ok) {
     if (!ok) return;
-    api('clockOut', {name: who, pin: pin, progress: outProg, checks: checks, work: $('outWork').value}).then(function (r) { me = r.person; done(r.message); },
+    api('clockOut', {name: who, pin: pin, progress: outProg.map(function (p) { return {name: p.name, place: p.place, priority: p.priority, status: p.status, note: p.note}; }), checks: checks, work: $('outWork').value}).then(function (r) { me = r.person; done(r.message); },
       function (e) { setMsg('outStatus', e.message, true); });
   });
 });
@@ -636,7 +703,8 @@ $('adminClose').addEventListener('click', function () {
 function adminMsg(m, err) { setMsg('adminStatus', m, err); }
 function adminFail(e) { adminMsg(e.message, true); }
 function setBase(r) {
-  base = {today: r.today, staff: r.staff, templates: r.templates, checks: r.checks, settings: r.settings, status: r.status, forgot: r.forgot};
+  base = {today: r.today, staff: r.staff, templates: r.templates, checks: r.checks, settings: r.settings, status: r.status, forgot: r.forgot,
+    houses: r.houses || [], places: r.places || []};
 }
 function refreshBase() { return api('adminBase', {}, true).then(function (r) { setBase(r); renderTab(); }, adminFail); }
 
@@ -663,6 +731,7 @@ function renderTab() {
   if (tab === 'tpl') renderTplList();
   if (tab === 'staff') renderStaffList();
   if (tab === 'set') renderSettings();
+  if (tab === 'place') renderPlaces();
 }
 function staffNames() { return base.staff.map(function (s) { return s.name; }); }
 
@@ -695,11 +764,36 @@ function loadInst(date) {
 function setInst(day) {
   instLoadedDate = day.date;
   instSaved = day.instructions.saved;
-  instItems = day.instructions.items.map(function (i) { return {templateId: i.templateId, name: i.name, to: i.to, priority: i.priority, text: i.text, extra: i.extra.join('\n')}; });
-  instDirty = false;
+  instItems = day.instructions.items.map(editItem);
+  instDirty = false; placeOpen = -1;
   renderInst();
 }
+// 保存してある指示 → 書きかえ用の形。工程が空のときは「すべて」
+function editItem(i) {
+  var t = i.templateId ? tplById(i.templateId) : null;
+  var steps = (i.steps || []).slice();
+  if (!steps.length && t) steps = t.steps.map(stepKey);
+  return {templateId: i.templateId, name: i.name, to: i.to, priority: i.priority, text: i.text, extra: i.extra.join('\n'),
+    places: (i.places || []).slice(), placeText: i.places && i.places.length ? '' : (i.place || ''), cond: i.cond || '', steps: steps, emph: i.emph || ''};
+}
 function tplById(id) { return base.templates.filter(function (t) { return t.id === id; })[0]; }
+function stepKey(s) { return String(s.n || String(s.t || '').split('\n')[0]).trim().slice(0, 60); }
+function houseByName(n) { return base.houses.filter(function (h) { return h.name === n; })[0]; }
+// 場所のデータ → 読める文（GAS の placeText_ と同じ）
+function placeText(places) {
+  var order = [], parts = {};
+  places.forEach(function (p) {
+    if (!parts[p.h]) { parts[p.h] = []; order.push(p.h); }
+    var s = '', range = function (head) { return head + p.a + (p.b !== p.a ? '〜' + head + p.b : ''); };
+    if (p.k === 'all') s = '全体';
+    else if (p.k === 'name') s = p.v;
+    else if (p.k === 'bed') s = p.s ? range(p.s) : 'ベッド' + range('');
+    else if (p.k === 'aisle') s = '通路' + range(p.s || '');
+    if (s && parts[p.h].indexOf(s) < 0) parts[p.h].push(s);
+  });
+  return order.map(function (h) { return h + ' ' + parts[h].join('・'); }).join('、');
+}
+function partLabel(p) { return placeText([p]).replace(/^\S+ /, ''); }
 // あて先は、在籍している人（と、いま選ばれている人）
 function toOptions(sel) {
   var names = base.staff.filter(function (s) { return s.active || s.name === sel; }).map(function (s) { return s.name; });
@@ -716,9 +810,56 @@ function renderInst() {
       (it.templateId && !t ? '<div class="warn note">このテンプレートは消されています。</div>' : '') +
       '<div class="pris">' + [1, 2, 3].map(function (p) { return '<button type="button" class="p' + p + (it.priority === p ? ' on' : '') + '" data-pri="' + p + '">' + PRI[p] + '</button>'; }).join('') + '</div>' +
       '<label>あて先</label><select data-f="to">' + toOptions(it.to) + '</select>' +
+      placeEdHtml(it, i) +
+      (t && t.steps.length ? '<label>今日やる工程（チェックしたものだけ従業員に出ます）</label>' + t.steps.map(function (s) {
+        var k = stepKey(s);
+        return '<label class="stepChk"><input type="checkbox" data-step="' + esc(k) + '"' + (it.steps.indexOf(k) >= 0 ? ' checked' : '') + '><span>' + esc(k) +
+          (s.n && s.t ? '<span class="note">' + esc(s.t) + '</span>' : '') + '</span></label>';
+      }).join('') + '<div class="mini" style="margin-top:6px"><button type="button" data-stall="1">すべて選ぶ</button><button type="button" data-stall="0">すべて外す</button></div>' : '') +
+      '<label>強調の一言（あれば。赤い枠で目立たせます）</label><textarea data-f="emph" placeholder="例：一か所だけきれいでも、全体がダメではいけない。全体を一通り回ることを優先">' + esc(it.emph) + '</textarea>' +
       '<label>' + (it.templateId ? 'ひとこと（あれば）' : '指示の内容') + '</label><textarea data-f="text" placeholder="' + (it.templateId ? '例：今日は0番だけでよい' : '例：2番ハウスの通路の草取り') + '">' + esc(it.text) + '</textarea>' +
       '<label>この指示で追加するチェック項目（1行に1つ。なければ空欄）</label><textarea data-f="extra" placeholder="例：ハサミを消毒した">' + esc(it.extra) + '</textarea></div>';
   }).join('') : '<div class="note" style="margin-top:10px">まだ指示がありません。下のボタンから足してください。</div>';
+}
+// 場所を選ぶところ。開いている指示は1つだけ
+var placeOpen = -1;
+function placeEdHtml(it, i) {
+  var txt = it.places.length ? placeText(it.places) : it.placeText;
+  var h = '<label>場所</label><div class="ploc" style="font-size:16px">' + (txt ? esc(txt) : '<span class="note">（決めていない）</span>') + '</div>';
+  if (placeOpen !== i) return h + '<button class="sub sm" type="button" data-plopen>場所を選ぶ</button>' +
+    '<label>その日の条件（あれば）</label><input type="text" data-f="cond" value="' + esc(it.cond) + '" placeholder="例：昨日お客さんが入ったところ">';
+  var used = {};
+  it.places.forEach(function (p) { used[p.h] = true; });
+  h += '<div class="note">ハウスを押すと、そのハウス全体が入ります。中の一部だけにするときは、下で区分けやベッド・通路を選んでください。</div>';
+  h += '<div class="hbtns">' + base.houses.map(function (hs) {
+    return '<button type="button" data-ph-h="' + esc(hs.name) + '"' + (used[hs.name] ? ' class="on"' : '') + '>' + esc(hs.name) + (hs.use ? '<br><span style="font-size:12px;font-weight:600">' + esc(hs.use) + '</span>' : '') + '</button>';
+  }).join('') + '</div>';
+  base.houses.forEach(function (hs) {
+    if (!used[hs.name]) return;
+    var mine = it.places.map(function (p, pi) { return {p: p, pi: pi}; }).filter(function (x) { return x.p.h === hs.name; });
+    var names = base.places.filter(function (p) { return p.use && p.house === hs.name; });
+    var hasName = function (n) { return mine.some(function (x) { return x.p.k === 'name' && x.p.v === n; }); };
+    h += '<div class="hbox" data-hb="' + esc(hs.name) + '"><b>' + esc(hs.name) + '</b><div class="parts">' + mine.map(function (x) {
+      return '<span class="part">' + esc(partLabel(x.p)) + '<button type="button" data-ppdel="' + x.pi + '" aria-label="外す">×</button></span>';
+    }).join('') + '</div>';
+    if (names.length) h += '<div class="names2">' + names.map(function (p) {
+      return '<button type="button" data-ppname="' + esc(p.name) + '"' + (hasName(p.name) ? ' class="on"' : '') + ' title="' + esc(p.memo) + '">' + esc(p.name) + '</button>';
+    }).join('') + '</div>';
+    if (hs.beds > 0) {
+      ['bed', 'aisle'].forEach(function (k) {
+        var max = k === 'bed' ? hs.beds : hs.beds + 1, nums = '';
+        for (var n = 1; n <= max; n++) nums += '<option value="' + n + '">' + n + '</option>';
+        h += '<div class="rng" data-rk="' + k + '"><b style="font-size:15px">' + (k === 'bed' ? 'ベッド' : '通路') + '</b>' +
+          (hs.split ? '<select data-rs><option value="N">北 N</option><option value="S">南 S</option></select>' : '') +
+          '<select data-ra>' + nums + '</select>〜<select data-rb>' + nums + '</select><button type="button" data-radd>足す</button></div>';
+      });
+    }
+    if (!mine.some(function (x) { return x.p.k === 'all'; })) h += '<button class="sub sm" type="button" data-ppall>このハウスは全体にする</button>';
+    h += '</div>';
+  });
+  if (!it.places.length && it.placeText) h += '<div class="note">今の場所「' + esc(it.placeText) + '」は文だけで入っています。ハウスを選ぶと置きかわります。</div>';
+  return h + '<label>その日の条件（あれば）</label><input type="text" data-f="cond" value="' + esc(it.cond) + '" placeholder="例：昨日お客さんが入ったところ">' +
+    '<button class="sub sm" type="button" data-plclose>場所を決めて閉じる</button>';
 }
 function markInstDirty() { if (!instDirty) { instDirty = true; renderInstStateOnly(); } }
 function renderInstStateOnly() { $('instState').textContent = jpDate(instLoadedDate) + '：' + (instSaved ? '保存してあります' : 'まだ保存していません（テンプレートから自動で作った下書きです）') + '　※書きかえ中'; }
@@ -729,19 +870,61 @@ $('instItems').addEventListener('input', function (e) {
 });
 $('instItems').addEventListener('change', function (e) {
   var box = e.target.closest('[data-i]');
-  if (box && e.target.dataset.f === 'to') { instItems[Number(box.dataset.i)].to = e.target.value; markInstDirty(); }
+  if (!box) return;
+  var it = instItems[Number(box.dataset.i)];
+  if (e.target.dataset.f === 'to') { it.to = e.target.value; markInstDirty(); }
+  else if (e.target.dataset.step !== undefined) {
+    var k = e.target.dataset.step, t = tplById(it.templateId);
+    var on = it.steps.filter(function (x) { return x !== k; });
+    if (e.target.checked) on.push(k);
+    // テンプレートの順にそろえる
+    it.steps = t ? t.steps.map(stepKey).filter(function (x) { return on.indexOf(x) >= 0; }) : on;
+    markInstDirty();
+  }
 });
 $('instItems').addEventListener('click', function (e) {
   var box = e.target.closest('[data-i]');
   if (!box) return;
   var i = Number(box.dataset.i), b = e.target.closest('button');
   if (!b) return;
-  if (b.dataset.pri) instItems[i].priority = Number(b.dataset.pri);
-  else if (b.dataset.mv) { var j = i + Number(b.dataset.mv); if (j < 0 || j >= instItems.length) return; var x = instItems[i]; instItems[i] = instItems[j]; instItems[j] = x; }
-  else if (b.dataset.del !== undefined) instItems.splice(i, 1);
+  var it = instItems[i], hb = b.closest('[data-hb]'), hn = hb ? hb.dataset.hb : '';
+  if (b.dataset.pri) it.priority = Number(b.dataset.pri);
+  else if (b.dataset.mv) {
+    var j = i + Number(b.dataset.mv); if (j < 0 || j >= instItems.length) return;
+    var x = instItems[i]; instItems[i] = instItems[j]; instItems[j] = x;
+    if (placeOpen === i) placeOpen = j; else if (placeOpen === j) placeOpen = i;
+  }
+  else if (b.dataset.del !== undefined) { instItems.splice(i, 1); placeOpen = -1; }
+  else if (b.dataset.plopen !== undefined) placeOpen = i;
+  else if (b.dataset.plclose !== undefined) placeOpen = -1;
+  else if (b.dataset.phH) {
+    // ハウスのボタン：入っていなければ全体を入れる。入っていれば、そのハウスを外す
+    var h = b.dataset.phH, had = it.places.some(function (p) { return p.h === h; });
+    if (had) it.places = it.places.filter(function (p) { return p.h !== h; });
+    else { it.places.push({h: h, k: 'all'}); it.placeText = ''; }
+  }
+  else if (b.dataset.ppdel !== undefined) it.places.splice(Number(b.dataset.ppdel), 1);
+  else if (b.dataset.ppall !== undefined) { it.places = it.places.filter(function (p) { return p.h !== hn; }); it.places.push({h: hn, k: 'all'}); }
+  else if (b.dataset.ppname) {
+    var nm = b.dataset.ppname, idx = -1;
+    it.places.forEach(function (p, pi) { if (p.h === hn && p.k === 'name' && p.v === nm) idx = pi; });
+    if (idx >= 0) it.places.splice(idx, 1); else addPart(it, {h: hn, k: 'name', v: nm});
+  }
+  else if (b.dataset.radd !== undefined) {
+    var r = b.closest('[data-rk]'), s = r.querySelector('[data-rs]');
+    var a = Number(r.querySelector('[data-ra]').value), z = Number(r.querySelector('[data-rb]').value);
+    if (a > z) { var y = a; a = z; z = y; }
+    addPart(it, {h: hn, k: r.dataset.rk, s: s ? s.value : '', a: a, b: z});
+  }
+  else if (b.dataset.stall !== undefined) { var t2 = tplById(it.templateId); it.steps = b.dataset.stall === '1' && t2 ? t2.steps.map(stepKey) : []; }
   else return;
   instDirty = true; renderInst();
 });
+// ハウスの一部を足すときは、そのハウスの「全体」を外す
+function addPart(it, part) {
+  it.places = it.places.filter(function (p) { return !(p.h === part.h && p.k === 'all'); });
+  if (!it.places.some(function (p) { return JSON.stringify(p) === JSON.stringify(part); })) it.places.push(part);
+}
 $('instAddTpl').addEventListener('click', function () {
   var list = base.templates.filter(function (t) { return t.use; });
   var p = $('instPicker');
@@ -754,13 +937,13 @@ $('instPicker').addEventListener('click', function (e) {
   var b = e.target.closest('[data-t]');
   if (!b) return;
   var t = tplById(b.dataset.t);
-  instItems.push({templateId: t.id, name: t.name, to: t.to || '全員', priority: t.priority, text: '', extra: ''});
+  instItems.push({templateId: t.id, name: t.name, to: t.to || '全員', priority: t.priority, text: '', extra: '', places: [], placeText: '', cond: '', steps: t.steps.map(stepKey), emph: ''});
   $('instPicker').style.display = 'none';
   instDirty = true; renderInst();
   adminMsg('「' + t.name + '」を入れました。');
 });
 $('instAddFree').addEventListener('click', function () {
-  instItems.push({templateId: '', name: '', to: '全員', priority: 2, text: '', extra: ''});
+  instItems.push({templateId: '', name: '', to: '全員', priority: 2, text: '', extra: '', places: [], placeText: '', cond: '', steps: [], emph: ''});
   instDirty = true; renderInst();
   var tas = document.querySelectorAll('#instItems [data-f="text"]');
   if (tas.length) tas[tas.length - 1].focus();
@@ -777,15 +960,17 @@ $('instCopy').addEventListener('click', function () {
     var go = instItems.length ? ask('今の指示を、' + jpDate(prev) + 'の指示（' + items.length + '件）に入れかえますか？', '入れかえる') : Promise.resolve(true);
     go.then(function (ok) {
       if (!ok) return;
-      instItems = items.map(function (i) { return {templateId: i.templateId, name: i.name, to: i.to, priority: i.priority, text: i.text, extra: i.extra.join('\n')}; });
-      instDirty = true; renderInst();
+      instItems = items.map(editItem);
+      instDirty = true; placeOpen = -1; renderInst();
       adminMsg(jpDate(prev) + 'の指示をコピーしました。保存を押すと決まります。');
     });
   }, adminFail);
 });
 $('instSave').addEventListener('click', function () {
   for (var i = 0; i < instItems.length; i++) {
-    if (!instItems[i].templateId && !instItems[i].text.trim()) { adminMsg((i + 1) + '番目の指示の内容が空です。', true); return; }
+    var it = instItems[i], t = it.templateId ? tplById(it.templateId) : null;
+    if (!it.templateId && !it.text.trim()) { adminMsg((i + 1) + '番目の指示の内容が空です。', true); return; }
+    if (t && t.steps.length && !it.steps.length) { adminMsg((i + 1) + '番目の指示（' + t.name + '）の工程を1つ以上選んでください。', true); return; }
   }
   api('saveInstructions', {date: instLoadedDate, items: instItems}, true).then(function (r) { setInst(r.day); adminMsg(r.message); }, adminFail);
 });
@@ -832,7 +1017,7 @@ function renderDay() {
       var r = p.report;
       h += '<h3 style="margin-top:14px">退勤の報告' + (r.time ? '（' + esc(r.time) + '）' : '') + '</h3>';
       if (r.progress.length) h += '<table><tbody>' + r.progress.map(function (x) {
-        return '<tr><td><span class="pri p' + x.priority + '">' + PRI[x.priority] + '</span> ' + esc(x.name) + (x.note ? '<br><span class="note">' + esc(x.note) + '</span>' : '') + '</td><td class="n"><b>' + esc(x.status || '未回答') + '</b></td></tr>';
+        return '<tr><td><span class="pri p' + x.priority + '">' + PRI[x.priority] + '</span> ' + (x.place ? '<span class="note">' + esc(x.place) + '</span> ' : '') + esc(x.name) + (x.note ? '<br><span class="note">' + esc(x.note) + '</span>' : '') + '</td><td class="n"><b>' + esc(x.status || '未回答') + '</b></td></tr>';
       }).join('') + '</tbody></table>';
       if (r.checks.length) h += '<div class="times">' + r.checks.map(function (x) { return (x.done ? '✓ ' : '<span class="warn">✗ ') + esc(x.name) + (x.done ? '' : '</span>'); }).join('　') + '</div>';
       if (r.work) h += '<div class="itext" style="background:#f6f9fb;border-radius:8px;padding:8px 10px;margin-top:6px">' + esc(r.work) + '</div>';
@@ -896,14 +1081,20 @@ function scheduleText(s) { return s === '毎日' ? '毎日自動で入る' : (!s
 function renderTplList() {
   $('tplList').innerHTML = base.templates.length ? base.templates.map(function (t) {
     return '<div class="listRow"><span><span class="pri p' + t.priority + '">' + PRI[t.priority] + '</span> <span class="nm">' + esc(t.name) + '</span>' + (t.use ? '' : ' <span class="note">（使わない）</span>') +
-      '<br><span class="note">' + scheduleText(t.schedule) + (t.seasonOnly ? '（シーズン中だけ）' : '') + '・手順' + t.steps.length + 'つ' +
+      '<br><span class="note">' + scheduleText(t.schedule) + (t.seasonOnly ? '（シーズン中だけ）' : '') + '・工程' + t.steps.length + 'つ' +
+      (t.steps.length ? '（' + t.steps.map(function (s) { return esc(stepKey(s)); }).join('→') + '）' : '') +
       (t.steps.some(function (s) { return s.p; }) ? '・図解あり' : '') + (t.to !== '全員' ? '・' + esc(t.to) + 'さんあて' : '') + '</span></span>' +
       '<button class="sub sm" type="button" data-tedit="' + esc(t.id) + '">直す</button></div>';
   }).join('') : '<div class="note">まだテンプレートがありません。</div>';
   if (tplEdit) renderTplEdit();
 }
 function openTpl(t) {
-  tplEdit = t ? JSON.parse(JSON.stringify(t)) : {id: '', name: '', priority: 2, to: '全員', desc: '', steps: [{t: ''}], caution: '', checks: [], schedule: 'なし', seasonOnly: false, use: true};
+  tplEdit = t ? JSON.parse(JSON.stringify(t)) : {id: '', name: '', priority: 2, to: '全員', desc: '', steps: [{n: '', t: ''}], caution: '', checks: [], schedule: 'なし', seasonOnly: false, use: true};
+  // 名前のない古い手順は、1行目を工程の名前にする
+  tplEdit.steps.forEach(function (s) {
+    if (!s.n && s.t) { var ls = String(s.t).split('\n'); s.n = ls[0].slice(0, 40); s.t = ls.slice(1).join('\n'); }
+    if (s.n === undefined) s.n = '';
+  });
   tplEdit.checksText = tplEdit.checks.join('\n');
   renderTplEdit();
   $('tplEdit').style.display = '';
@@ -920,15 +1111,16 @@ function renderTplEdit() {
     '<label>ふだんの優先順位</label><div class="pris">' + [1, 2, 3].map(function (p) { return '<button type="button" class="p' + p + (t.priority === p ? ' on' : '') + '" data-tpri="' + p + '">' + PRI[p] + '</button>'; }).join('') + '</div>' +
     '<label>ふだんのあて先</label><select data-tf="to">' + toOptions(t.to) + '</select>' +
     '<label>説明（あれば）</label><textarea data-tf="desc" placeholder="例：伸びたランナーを、ベッドの外側へ回す作業です">' + esc(t.desc) + '</textarea>' +
-    '<label>手順</label>' + t.steps.map(function (s, i) {
+    '<label>工程</label><div class="note">指示書では、この中からその日にやる工程を選べます。名前は短く、やり方・ねらいは詳しく書いてください。</div>' + t.steps.map(function (s, i) {
       var img = s.preview || (s.p ? photoUrl(s.p, 800) : '');
-      return '<div class="stepEd" data-si="' + i + '"><div class="edTop"><b>手順 ' + (i + 1) + '</b><div class="mini"><button type="button" data-smv="-1" aria-label="上へ">↑</button><button type="button" data-smv="1" aria-label="下へ">↓</button><button type="button" class="x" data-sdel>消す</button></div></div>' +
-        '<textarea data-st="' + i + '" placeholder="例：ベッドの端から順番に見ていく">' + esc(s.t || '') + '</textarea>' +
+      return '<div class="stepEd" data-si="' + i + '"><div class="edTop"><b>工程 ' + (i + 1) + '</b><div class="mini"><button type="button" data-smv="-1" aria-label="上へ">↑</button><button type="button" data-smv="1" aria-label="下へ">↓</button><button type="button" class="x" data-sdel>消す</button></div></div>' +
+        '<input type="text" data-sn="' + i + '" value="' + esc(s.n || '') + '" maxlength="40" placeholder="工程の名前　例：葉欠き2" style="margin-top:6px">' +
+        '<textarea data-st="' + i + '" placeholder="やり方・ねらい　例：これから動きが悪くなるので慎重に。枯れ葉と、枯れる兆候のある葉だけ取る" style="margin-top:6px">' + esc(s.t || '') + '</textarea>' +
         (img ? '<img src="' + esc(img) + '" alt="図解">' : '') + (s.uploading ? '<div class="note">写真を送っています…</div>' : '') +
         '<label class="photoBtn">' + (s.p ? '写真・絵を取りかえる' : '写真・絵を付ける') + '<input type="file" accept="image/*" data-photo="' + i + '"></label>' +
         (s.p ? ' <button class="sub sm danger" type="button" data-sphoto>写真を外す</button>' : '') + '</div>';
     }).join('') +
-    '<button class="sub" type="button" data-sadd>＋ 手順を追加</button>' +
+    '<button class="sub" type="button" data-sadd>＋ 工程を追加</button>' +
     '<label>注意すること（あれば）</label><textarea data-tf="caution" placeholder="例：手袋をつける">' + esc(t.caution) + '</textarea>' +
     '<label>終わったら確かめるチェック項目（1行に1つ。退勤のときに出ます）</label><textarea data-tf="checksText" placeholder="例：使った道具を片付けた">' + esc(t.checksText) + '</textarea>' +
     '<label>指示書に自動で入れる日</label><select data-tsch><option value="なし"' + (sch === 'なし' ? ' selected' : '') + '>自動では入れない</option><option value="毎日"' + (sch === '毎日' ? ' selected' : '') + '>毎日</option><option value="曜日"' + (sch === '曜日' ? ' selected' : '') + '>曜日を決める</option></select>' +
@@ -942,6 +1134,7 @@ $('tplEdit').addEventListener('input', function (e) {
   var el = e.target;
   if (el.dataset.tf) tplEdit[el.dataset.tf] = el.value;
   else if (el.dataset.st !== undefined) tplEdit.steps[Number(el.dataset.st)].t = el.value;
+  else if (el.dataset.sn !== undefined) tplEdit.steps[Number(el.dataset.sn)].n = el.value;
 });
 $('tplEdit').addEventListener('change', function (e) {
   var el = e.target;
@@ -960,7 +1153,7 @@ $('tplEdit').addEventListener('click', function (e) {
   if (!b) return;
   var box = b.closest('[data-si]'), si = box ? Number(box.dataset.si) : -1;
   if (b.dataset.tpri) { tplEdit.priority = Number(b.dataset.tpri); renderTplEdit(); }
-  else if (b.dataset.sadd !== undefined) { tplEdit.steps.push({t: ''}); renderTplEdit(); }
+  else if (b.dataset.sadd !== undefined) { tplEdit.steps.push({n: '', t: ''}); renderTplEdit(); var ns = document.querySelectorAll('#tplEdit [data-sn]'); ns[ns.length - 1].focus(); }
   else if (b.dataset.smv) { var j = si + Number(b.dataset.smv); if (j < 0 || j >= tplEdit.steps.length) return; var x = tplEdit.steps[si]; tplEdit.steps[si] = tplEdit.steps[j]; tplEdit.steps[j] = x; renderTplEdit(); }
   else if (b.dataset.sdel !== undefined) { tplEdit.steps.splice(si, 1); renderTplEdit(); }
   else if (b.dataset.sphoto !== undefined) { delete tplEdit.steps[si].p; delete tplEdit.steps[si].preview; renderTplEdit(); }
@@ -1003,9 +1196,13 @@ function saveTpl() {
   var t = tplEdit;
   if (!t.name.trim()) { adminMsg('作業名を入れてください。', true); return; }
   if (t.steps.some(function (s) { return s.uploading; })) { adminMsg('写真を送っている途中です。少し待ってから保存してください。', true); return; }
+  var steps = t.steps.filter(function (s) { return (s.n || '').trim() || (s.t || '').trim() || s.p; });
+  for (var i = 0; i < steps.length; i++) {
+    if (!(steps[i].n || '').trim()) { adminMsg('工程' + (i + 1) + 'の名前を入れてください。', true); return; }
+  }
   api('saveTemplate', {
     id: t.id, name: t.name, priority: t.priority, to: t.to, desc: t.desc, caution: t.caution,
-    steps: t.steps.map(function (s) { return {t: s.t || '', p: s.p || ''}; }), checks: t.checksText.split('\n'),
+    steps: steps.map(function (s) { return {n: s.n.trim(), t: s.t || '', p: s.p || ''}; }), checks: t.checksText.split('\n'),
     schedule: t.schedule, seasonOnly: t.seasonOnly, use: t.use
   }, true).then(function (r) { tplEdit = null; $('tplEdit').style.display = 'none'; setBase(r.base); renderTplList(); adminMsg(r.message); }, adminFail);
 }
@@ -1114,6 +1311,75 @@ $('ckAdd').addEventListener('click', function () { ckItems.push({name: '', when:
 $('setSave').addEventListener('click', function () {
   api('saveChecks', {items: ckItems, seasonStart: $('ssM').value + '-' + $('ssD').value, seasonEnd: $('seM').value + '-' + $('seD').value, closing: $('closing').value}, true)
     .then(function (r) { setBase(r.base); renderSettings(); adminMsg(r.message); }, adminFail);
+});
+
+// ---- 場所 ----
+var hsItems = [], plItems = [];
+function renderPlaces() {
+  hsItems = base.houses.map(function (h) { return {name: h.name, use: h.use, split: h.split, beds: h.beds}; });
+  plItems = base.places.map(function (p) { return {house: p.house, name: p.name, memo: p.memo, use: p.use}; });
+  renderHs(); renderPl();
+}
+function bedsText(h) {
+  var n = Number(h.beds) || 0;
+  if (!n) return 'ベッドなし';
+  return h.split ? 'ベッド N1〜N' + n + '・S1〜S' + n + '、通路 N1〜N' + (n + 1) + '・S1〜S' + (n + 1) : 'ベッド 1〜' + n + '、通路 1〜' + (n + 1);
+}
+function renderHs() {
+  $('hsList').innerHTML = hsItems.map(function (h, i) {
+    return '<div class="hsRow" data-hi="' + i + '"><input type="text" data-hf="name" value="' + esc(h.name) + '" placeholder="例：5番">' +
+      '<input type="text" data-hf="use" value="' + esc(h.use) + '" placeholder="用途　例：本圃">' +
+      '<label class="inl sp" style="margin:0"><input type="checkbox" data-hf="split"' + (h.split ? ' checked' : '') + '>北と南に分かれる</label>' +
+      '<input type="number" min="0" max="200" data-hf="beds" value="' + esc(h.beds) + '" aria-label="ベッドの本数"></div>' +
+      '<div class="note" data-bt="' + i + '">' + esc(h.name) + '：' + bedsText(h) + '</div>';
+  }).join('') || '<div class="note">ハウスがありません。</div>';
+}
+function houseOpts(sel) {
+  var names = hsItems.map(function (h) { return h.name; }).filter(String);
+  if (sel && names.indexOf(sel) < 0) names.push(sel);
+  return names.map(function (n) { return '<option value="' + esc(n) + '"' + (n === sel ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('');
+}
+function renderPl() {
+  $('plList').innerHTML = plItems.map(function (p, i) {
+    return '<div class="plRow" data-pi="' + i + '"><select data-pf="house">' + houseOpts(p.house) + '</select>' +
+      '<input type="text" data-pf="name" value="' + esc(p.name) + '" placeholder="名前　例：紅ほっぺ">' +
+      '<input type="text" class="wide" data-pf="memo" value="' + esc(p.memo) + '" placeholder="メモ　例：N1〜N10">' +
+      '<label class="inl" style="margin:0"><input type="checkbox" data-pf="use"' + (p.use ? ' checked' : '') + '>使う</label>' +
+      '<span class="mini"><button type="button" data-pmv="-1" aria-label="上へ">↑</button><button type="button" data-pmv="1" aria-label="下へ">↓</button><button type="button" class="x" data-pdel>消す</button></span></div>';
+  }).join('') || '<div class="note">区分けはまだありません。</div>';
+}
+$('hsList').addEventListener('input', function (e) {
+  var r = e.target.closest('[data-hi]'), f = e.target.dataset.hf;
+  if (!r || !f) return;
+  var h = hsItems[Number(r.dataset.hi)];
+  h[f] = f === 'split' ? e.target.checked : e.target.value;
+  $('hsList').querySelector('[data-bt="' + r.dataset.hi + '"]').textContent = h.name + '：' + bedsText(h);
+});
+$('hsList').addEventListener('change', function (e) { if (e.target.dataset.hf === 'name') renderPl(); });
+$('hsAdd').addEventListener('click', function () { hsItems.push({name: '', use: '', split: false, beds: 0}); renderHs(); var ins = document.querySelectorAll('#hsList [data-hf="name"]'); ins[ins.length - 1].focus(); });
+$('plList').addEventListener('input', function (e) { var r = e.target.closest('[data-pi]'), f = e.target.dataset.pf; if (r && f && f !== 'use' && f !== 'house') plItems[Number(r.dataset.pi)][f] = e.target.value; });
+$('plList').addEventListener('change', function (e) {
+  var r = e.target.closest('[data-pi]'), f = e.target.dataset.pf;
+  if (!r) return;
+  if (f === 'use') plItems[Number(r.dataset.pi)].use = e.target.checked;
+  if (f === 'house') plItems[Number(r.dataset.pi)].house = e.target.value;
+});
+$('plList').addEventListener('click', function (e) {
+  var r = e.target.closest('[data-pi]'), b = e.target.closest('button');
+  if (!r || !b) return;
+  var i = Number(r.dataset.pi);
+  if (b.dataset.pmv) { var j = i + Number(b.dataset.pmv); if (j < 0 || j >= plItems.length) return; var x = plItems[i]; plItems[i] = plItems[j]; plItems[j] = x; }
+  else if (b.dataset.pdel !== undefined) plItems.splice(i, 1);
+  renderPl();
+});
+$('plAdd').addEventListener('click', function () {
+  var first = hsItems.filter(function (h) { return h.name; })[0];
+  plItems.push({house: first ? first.name : '', name: '', memo: '', use: true}); renderPl();
+  var ins = document.querySelectorAll('#plList [data-pf="name"]'); ins[ins.length - 1].focus();
+});
+$('placeSave').addEventListener('click', function () {
+  api('savePlaces', {houses: hsItems.map(function (h) { return {name: h.name.trim(), use: h.use, split: h.split, beds: Number(h.beds) || 0}; }), places: plItems}, true)
+    .then(function (r) { setBase(r.base); renderPlaces(); adminMsg(r.message); }, adminFail);
 });
 
 // ---- はじめ ----
