@@ -112,6 +112,17 @@ button{cursor:pointer}button:disabled{opacity:.55}
 .seg button.on[data-st="途中まで"]{background:#b7791f;border-color:#b7791f;color:#fff}
 .seg button.on[data-st="できなかった"]{background:#6b7280;border-color:#6b7280;color:#fff}
 .prog input{margin-top:8px;font-size:16px;min-height:42px;padding:8px}
+.seg button.on[data-br]{background:#1f5a8a;border-color:#1f5a8a;color:#fff}
+.brkIn{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:18px;font-weight:700}
+.brkIn input{width:140px;font-size:22px;text-align:center}
+/* 品種 */
+.vbox{border:1px solid #dde4ea;border-radius:10px;padding:8px 10px;margin-top:8px;background:#fbf7ff}
+.vrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;font-weight:700}
+.vrow select{width:auto;min-height:38px;padding:4px 6px;font-size:15px}
+.hbtns button.von{background:#6b3fa0;border-color:#6b3fa0;color:#fff}
+.vEd{border:1px solid #dde4ea;border-radius:10px;padding:10px;margin-top:8px;background:#fff}
+.vEd .vTop{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center}
+.vEd .vTop input[type=text]{min-height:42px;padding:8px;font-size:16px}
 .chk{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #dde4ea;border-radius:10px;margin:8px 0 0;font-size:18px;font-weight:650}
 .chk input{width:30px;height:30px}
 .bigmsg{font-size:26px;font-weight:800;text-align:center;line-height:1.5;padding:30px 10px;white-space:pre-wrap}
@@ -239,6 +250,12 @@ td.n,th.n{text-align:center;white-space:nowrap}
     <h2 id="outTitle">退勤の報告</h2>
     <div class="note">今日の作業を報告してから退勤します。</div>
   </div>
+  <div class="card" id="outBrkCard">
+    <h2>今日の休憩時間</h2>
+    <div class="note">今日とった休憩の合計を選んでください。</div>
+    <div class="seg" id="outBrk"><button type="button" data-br="0">なし</button><button type="button" data-br="15">15分</button><button type="button" data-br="manual">手入力</button></div>
+    <div class="brkIn" id="outBrkIn" style="display:none"><input type="number" inputmode="numeric" min="1" max="600" id="outBrkMin" placeholder="例：60" aria-label="休憩の分数">分</div>
+  </div>
   <div class="card" id="outProgCard">
     <h2>指示の進み具合</h2>
     <div id="outProg"></div>
@@ -348,11 +365,17 @@ td.n,th.n{text-align:center;white-space:nowrap}
         <button class="sub" type="button" id="hsAdd">＋ ハウスを追加</button>
       </div>
       <div class="card">
+        <h2>品種</h2>
+        <div class="note">品種ごとに、どのハウスのどのベッドにあるかを入れておくと、指示書で品種のボタンを押すだけで場所が決まります。年が変わったら、ここで直してください。</div>
+        <div id="vList"></div>
+        <button class="sub" type="button" id="vAdd">＋ 品種を追加</button>
+      </div>
+      <div class="card">
         <h2>ハウスの中の区分け</h2>
-        <div class="note">品種ごとの場所などに名前を付けておくと、指示書で選べます。メモには「N1〜N10」など、どこかを書いておけます。</div>
+        <div class="note">事務所・受付など、名前で呼ぶ場所を入れておくと、指示書で選べます。メモには「N1〜N10」など、どこかを書いておけます。</div>
         <div id="plList"></div>
         <button class="sub" type="button" id="plAdd">＋ 区分けを追加</button>
-        <button class="primary" type="button" id="placeSave">場所を保存</button>
+        <button class="primary" type="button" id="placeSave">場所を保存（ハウス・品種・区分け）</button>
       </div>
     </div>
 
@@ -384,6 +407,9 @@ td.n,th.n{text-align:center;white-space:nowrap}
         <h2 style="margin-top:18px">締め日</h2>
         <div class="note">月の集計の区切りです。</div>
         <select id="closing"></select>
+        <h2 style="margin-top:18px">休憩の入れ方</h2>
+        <div class="note">「退勤のときに入れる」は、退勤の報告で今日の休憩時間（なし・15分・手入力）を入れます。「休憩のたびに打刻する」は、前のやり方（休憩開始・休憩終了のボタン）です。切りかえても、これまでの記録の計算は変わりません。</div>
+        <select id="breakMode"></select>
         <button class="primary" type="button" id="setSave">チェック項目と設定を保存</button>
       </div>
     </div>
@@ -550,13 +576,16 @@ function timesText(ps) {
   return out.join('　');
 }
 function renderMe() {
+  if (!me.loadedAt) me.loadedAt = Date.now();
   $('meName').textContent = me.name + 'さん';
   $('meState').textContent = me.state; $('meState').className = 'chip s-' + me.state;
-  $('meTimes').textContent = timesText(me.punches) + (me.state === '退勤済み' ? '\n今日の勤務：' + hmText(me.workMin) : '');
+  $('meTimes').textContent = timesText(me.punches) + (me.state === '退勤済み' ? '\n今日の勤務：' + hmText(me.workMin) + (me.breakMin !== undefined ? '（休憩' + me.breakMin + '分）' : '') : '');
   $('meTimes').style.whiteSpace = 'pre-wrap';
+  // 休憩を退勤のときに入れる形では、休憩開始のボタンを出さない
+  var punchBreak = me.breakMode !== '退勤のときに入れる';
   var acts = {
     '出勤前': '<button class="act a-in" type="button" data-act="出勤">出勤</button>',
-    '勤務中': '<button class="act a-bs" type="button" data-act="休憩開始">休憩開始</button><button class="act a-out" type="button" data-act="退勤">退勤</button>',
+    '勤務中': (punchBreak ? '<button class="act a-bs" type="button" data-act="休憩開始">休憩開始</button>' : '') + '<button class="act a-out" type="button" data-act="退勤">退勤</button>',
     '休憩中': '<button class="act a-be" type="button" data-act="休憩終了">休憩終了</button><button class="act a-out" type="button" data-act="退勤">退勤</button>',
     '退勤済み': '<div class="note">今日はもう退勤しています。打刻をまちがえたときは、管理者に伝えてください。</div>'
   };
@@ -567,9 +596,17 @@ function renderMe() {
   else $('meConfirm').innerHTML = me.confirmed ? '<div class="done">✓ ' + esc(me.confirmed) + ' に確認しました</div>' :
     '<button class="primary" type="button" id="confirmBtn">指示を確認しました</button>';
 }
+// あて先：「全員」か、名前を「、」でつないだもの
+function toList(v) { var a = String(v || '').split('、').map(function (s) { return s.trim(); }).filter(String); return a.length ? a : ['全員']; }
+function toLabel(to) {
+  var a = toList(to);
+  if (a[0] === '全員') return '全員へ';
+  var others = a.filter(function (n) { return !me || n !== me.name; });
+  return others.length < a.length ? (others.length ? 'あなたと' + others.join('さん・') + 'さんへ' : 'あなたへ') : a.join('さん・') + 'さんへ';
+}
 function instHtml(it, i) {
   var html = '<div class="inst p' + it.priority + '"><div class="ihead"><span class="pri p' + it.priority + '">' + PRI[it.priority] + '</span>' +
-    '<span class="to' + (it.to === '全員' ? '' : ' me') + '">' + (it.to === '全員' ? '全員へ' : 'あなたへ') + '</span></div>';
+    '<span class="to' + (toList(it.to)[0] === '全員' ? '' : ' me') + '">' + esc(toLabel(it.to)) + '</span></div>';
   html += placeHtml(it);
   if (it.name) html += '<div class="iname">' + esc(it.name) + '</div>' + (it.text ? '<div class="itext">' + esc(it.text) + '</div>' : '');
   else html += '<div class="iname" style="white-space:pre-wrap">' + esc(it.text) + '</div>';
@@ -644,8 +681,32 @@ function openOut() {
   $('outChkCard').style.display = me.checks.length ? '' : 'none';
   $('outChk').innerHTML = me.checks.map(function (c, i) { return '<label class="chk"><input type="checkbox" data-c="' + i + '">' + esc(c) + '</label>'; }).join('');
   $('outWork').value = '';
+  // 休憩時間（退勤のときに入れる形で、今日は休憩を打刻していないとき）
+  outBrk = null;
+  $('outBrkCard').style.display = me.askBreak ? '' : 'none';
+  Array.prototype.forEach.call($('outBrk').children, function (x) { x.classList.remove('on'); });
+  $('outBrkIn').style.display = 'none'; $('outBrkMin').value = '';
   setMsg('outStatus', '');
   show('out');
+}
+var outBrk = null;
+$('outBrk').addEventListener('click', function (e) {
+  var b = e.target.closest('button[data-br]');
+  if (!b) return;
+  outBrk = b.dataset.br;
+  Array.prototype.forEach.call($('outBrk').children, function (x) { x.classList.toggle('on', x === b); });
+  $('outBrkIn').style.display = outBrk === 'manual' ? '' : 'none';
+  if (outBrk === 'manual') $('outBrkMin').focus();
+});
+// 選んだ休憩の分数。まだ選んでいない・入れ方がおかしいときは、文で返す
+function outBreakMin() {
+  if (outBrk === null) return '今日の休憩時間を選んでください（なし・15分・手入力）。';
+  if (outBrk !== 'manual') return Number(outBrk);
+  var v = $('outBrkMin').value.trim().replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+  if (!/^\d{1,3}$/.test(v) || Number(v) < 1 || Number(v) > 600) return '休憩時間を「60」のように、分の数字で入れてください。';
+  var worked = (me.workedMin || 0) + Math.floor((Date.now() - (me.loadedAt || Date.now())) / 60000);
+  if (me.workedMin && Number(v) >= worked) return '休憩時間（' + v + '分）が、出勤してからの時間（' + hmText(worked) + '）より長くなっています。';
+  return Number(v);
 }
 $('outProg').addEventListener('click', function (e) {
   var b = e.target.closest('.seg button');
@@ -657,6 +718,11 @@ $('outProg').addEventListener('click', function (e) {
 $('outProg').addEventListener('input', function (e) { if (e.target.dataset.note !== undefined) outProg[Number(e.target.dataset.note)].note = e.target.value; });
 $('outBack').addEventListener('click', function () { show('me'); });
 $('outBtn').addEventListener('click', function () {
+  var brk;
+  if (me.askBreak) {
+    brk = outBreakMin();
+    if (typeof brk === 'string') { setMsg('outStatus', brk, true); $('outBrkCard').scrollIntoView({behavior: 'smooth'}); return; }
+  }
   var checks = me.checks.map(function (c, i) { return {name: c, done: document.querySelector('[data-c="' + i + '"]').checked}; });
   var noProg = outProg.filter(function (p) { return !p.status; }).length;
   var noChk = checks.filter(function (c) { return !c.done; }).length;
@@ -666,7 +732,9 @@ $('outBtn').addEventListener('click', function () {
   var go = warn.length ? ask(warn.join('\n') + '\nこのまま退勤しますか？', 'このまま退勤する', '戻って入れる') : Promise.resolve(true);
   go.then(function (ok) {
     if (!ok) return;
-    api('clockOut', {name: who, pin: pin, progress: outProg.map(function (p) { return {name: p.name, place: p.place, priority: p.priority, status: p.status, note: p.note}; }), checks: checks, work: $('outWork').value}).then(function (r) { me = r.person; done(r.message); },
+    var data = {name: who, pin: pin, progress: outProg.map(function (p) { return {name: p.name, place: p.place, priority: p.priority, status: p.status, note: p.note}; }), checks: checks, work: $('outWork').value};
+    if (me.askBreak) data.breakMin = brk;
+    api('clockOut', data).then(function (r) { me = r.person; done(r.message); },
       function (e) { setMsg('outStatus', e.message, true); });
   });
 });
@@ -704,7 +772,7 @@ function adminMsg(m, err) { setMsg('adminStatus', m, err); }
 function adminFail(e) { adminMsg(e.message, true); }
 function setBase(r) {
   base = {today: r.today, staff: r.staff, templates: r.templates, checks: r.checks, settings: r.settings, status: r.status, forgot: r.forgot,
-    houses: r.houses || [], places: r.places || []};
+    houses: r.houses || [], places: r.places || [], varieties: r.varieties || [], breakModes: r.breakModes || []};
 }
 function refreshBase() { return api('adminBase', {}, true).then(function (r) { setBase(r); renderTab(); }, adminFail); }
 
@@ -779,10 +847,21 @@ function editItem(i) {
 function tplById(id) { return base.templates.filter(function (t) { return t.id === id; })[0]; }
 function stepKey(s) { return String(s.n || String(s.t || '').split('\n')[0]).trim().slice(0, 60); }
 function houseByName(n) { return base.houses.filter(function (h) { return h.name === n; })[0]; }
+function varByName(n) { return (base.varieties || []).filter(function (v) { return v.name === n; })[0]; }
+// 品種がどのハウスにあるか
+function varHouses(v) { var hs = []; (v ? v.places : []).forEach(function (p) { if (hs.indexOf(p.h) < 0) hs.push(p.h); }); return hs; }
 // 場所のデータ → 読める文（GAS の placeText_ と同じ）
 function placeText(places) {
-  var order = [], parts = {};
+  var head = [], order = [], parts = {};
   places.forEach(function (p) {
+    if (p.k === 'var') {
+      var v = varByName(p.v), ps = v ? v.places : [];
+      if (p.h) ps = ps.filter(function (x) { return x.h === p.h; });
+      var inner = ps.length ? placeText(ps) : '';
+      var vs = (p.h && !inner ? p.h + 'の' : '') + p.v + (inner ? '（' + inner + '）' : '');
+      if (head.indexOf(vs) < 0) head.push(vs);
+      return;
+    }
     if (!parts[p.h]) { parts[p.h] = []; order.push(p.h); }
     var s = '', range = function (head) { return head + p.a + (p.b !== p.a ? '〜' + head + p.b : ''); };
     if (p.k === 'all') s = '全体';
@@ -791,14 +870,24 @@ function placeText(places) {
     else if (p.k === 'aisle') s = '通路' + range(p.s || '');
     if (s && parts[p.h].indexOf(s) < 0) parts[p.h].push(s);
   });
-  return order.map(function (h) { return h + ' ' + parts[h].join('・'); }).join('、');
+  return head.concat(order.map(function (h) { return h + ' ' + parts[h].join('・'); })).join('、');
 }
 function partLabel(p) { return placeText([p]).replace(/^\S+ /, ''); }
-// あて先は、在籍している人（と、いま選ばれている人）
-function toOptions(sel) {
-  var names = base.staff.filter(function (s) { return s.active || s.name === sel; }).map(function (s) { return s.name; });
-  if (sel && sel !== '全員' && names.indexOf(sel) < 0) names.push(sel);
-  return ['全員'].concat(names).map(function (n) { return '<option value="' + esc(n) + '"' + (n === sel ? ' selected' : '') + '>' + esc(n === '全員' ? '全員' : n + 'さん') + '</option>'; }).join('');
+// あて先のボタン。「全員」か、名前を何人でも。在籍している人（と、いま選ばれている人）
+function toButtons(sel, attr) {
+  var cur = toList(sel);
+  var names = base.staff.filter(function (s) { return s.active || cur.indexOf(s.name) >= 0; }).map(function (s) { return s.name; });
+  cur.forEach(function (n) { if (n !== '全員' && names.indexOf(n) < 0) names.push(n); });
+  return '<div class="hbtns">' + ['全員'].concat(names).map(function (n) {
+    return '<button type="button" ' + attr + '="' + esc(n) + '"' + (cur.indexOf(n) >= 0 ? ' class="on"' : '') + '>' + esc(n === '全員' ? '全員' : n + 'さん') + '</button>';
+  }).join('') + '</div>';
+}
+// あて先のボタンを押したとき。名前を押すと「全員」は外れ、だれもいなくなると「全員」に戻る
+function toggleTo(cur, n) {
+  if (n === '全員') return '全員';
+  var a = toList(cur).filter(function (x) { return x !== '全員'; });
+  a = a.indexOf(n) >= 0 ? a.filter(function (x) { return x !== n; }) : a.concat([n]);
+  return a.length ? a.join('、') : '全員';
 }
 function renderInst() {
   $('instState').className = 'dayState ' + (instSaved ? 'saved' : 'draft');
@@ -809,7 +898,7 @@ function renderInst() {
       '<div class="mini"><button type="button" data-mv="-1" aria-label="上へ">↑</button><button type="button" data-mv="1" aria-label="下へ">↓</button><button type="button" class="x" data-del>消す</button></div></div>' +
       (it.templateId && !t ? '<div class="warn note">このテンプレートは消されています。</div>' : '') +
       '<div class="pris">' + [1, 2, 3].map(function (p) { return '<button type="button" class="p' + p + (it.priority === p ? ' on' : '') + '" data-pri="' + p + '">' + PRI[p] + '</button>'; }).join('') + '</div>' +
-      '<label>あて先</label><select data-f="to">' + toOptions(it.to) + '</select>' +
+      '<label>あて先（何人でも選べます）</label>' + toButtons(it.to, 'data-to') +
       placeEdHtml(it, i) +
       (t && t.steps.length ? '<label>今日やる工程（チェックしたものだけ従業員に出ます）</label>' + t.steps.map(function (s) {
         var k = stepKey(s);
@@ -829,14 +918,29 @@ function placeEdHtml(it, i) {
   if (placeOpen !== i) return h + '<button class="sub sm" type="button" data-plopen>場所を選ぶ</button>' +
     '<label>その日の条件（あれば）</label><input type="text" data-f="cond" value="' + esc(it.cond) + '" placeholder="例：昨日お客さんが入ったところ">';
   var used = {};
-  it.places.forEach(function (p) { used[p.h] = true; });
+  it.places.forEach(function (p) { if (p.k !== 'var') used[p.h] = true; });
+  // 品種のボタン（いくつでも）。2つ以上のハウスにある品種は、ハウスを絞れる
+  var vars = (base.varieties || []).filter(function (v) { return v.use; });
+  if (vars.length) {
+    var vsel = it.places.map(function (p, pi) { return {p: p, pi: pi}; }).filter(function (x) { return x.p.k === 'var'; });
+    h += '<div class="note">品種で選ぶ（いくつでも。ハウスやベッドとも一緒に使えます）</div><div class="hbtns">' + vars.map(function (v) {
+      var on = vsel.some(function (x) { return x.p.v === v.name; });
+      return '<button type="button" data-pv="' + esc(v.name) + '"' + (on ? ' class="von"' : '') + '>' + esc(v.name) + '</button>';
+    }).join('') + '</div>';
+    if (vsel.length) h += '<div class="vbox">' + vsel.map(function (x) {
+      var v = varByName(x.p.v), hs = varHouses(v);
+      return '<div class="vrow"><span>' + esc(placeText([{h: '', k: 'var', v: x.p.v}])) + (v && v.places.length ? '' : '<span class="note">（場所がまだ入っていません）</span>') + '</span>' +
+        (hs.length >= 2 ? '<select data-pvh="' + x.pi + '"><option value="">すべてのハウス</option>' + hs.map(function (hn) { return '<option value="' + esc(hn) + '"' + (x.p.h === hn ? ' selected' : '') + '>' + esc(hn) + 'だけ</option>'; }).join('') + '</select>' : '') +
+        '</div>';
+    }).join('') + '</div>';
+  }
   h += '<div class="note">ハウスを押すと、そのハウス全体が入ります。中の一部だけにするときは、下で区分けやベッド・通路を選んでください。</div>';
   h += '<div class="hbtns">' + base.houses.map(function (hs) {
     return '<button type="button" data-ph-h="' + esc(hs.name) + '"' + (used[hs.name] ? ' class="on"' : '') + '>' + esc(hs.name) + (hs.use ? '<br><span style="font-size:12px;font-weight:600">' + esc(hs.use) + '</span>' : '') + '</button>';
   }).join('') + '</div>';
   base.houses.forEach(function (hs) {
     if (!used[hs.name]) return;
-    var mine = it.places.map(function (p, pi) { return {p: p, pi: pi}; }).filter(function (x) { return x.p.h === hs.name; });
+    var mine = it.places.map(function (p, pi) { return {p: p, pi: pi}; }).filter(function (x) { return x.p.h === hs.name && x.p.k !== 'var'; });
     var names = base.places.filter(function (p) { return p.use && p.house === hs.name; });
     var hasName = function (n) { return mine.some(function (x) { return x.p.k === 'name' && x.p.v === n; }); };
     h += '<div class="hbox" data-hb="' + esc(hs.name) + '"><b>' + esc(hs.name) + '</b><div class="parts">' + mine.map(function (x) {
@@ -872,7 +976,7 @@ $('instItems').addEventListener('change', function (e) {
   var box = e.target.closest('[data-i]');
   if (!box) return;
   var it = instItems[Number(box.dataset.i)];
-  if (e.target.dataset.f === 'to') { it.to = e.target.value; markInstDirty(); }
+  if (e.target.dataset.pvh !== undefined) { it.places[Number(e.target.dataset.pvh)].h = e.target.value; instDirty = true; renderInst(); }
   else if (e.target.dataset.step !== undefined) {
     var k = e.target.dataset.step, t = tplById(it.templateId);
     var on = it.steps.filter(function (x) { return x !== k; });
@@ -889,6 +993,13 @@ $('instItems').addEventListener('click', function (e) {
   if (!b) return;
   var it = instItems[i], hb = b.closest('[data-hb]'), hn = hb ? hb.dataset.hb : '';
   if (b.dataset.pri) it.priority = Number(b.dataset.pri);
+  else if (b.dataset.to) it.to = toggleTo(it.to, b.dataset.to);
+  else if (b.dataset.pv) {
+    // 品種のボタン：入っていれば外す（ハウスを絞ったものも）、なければ入れる
+    var vn = b.dataset.pv, hadV = it.places.some(function (p) { return p.k === 'var' && p.v === vn; });
+    if (hadV) it.places = it.places.filter(function (p) { return !(p.k === 'var' && p.v === vn); });
+    else { it.places.push({h: '', k: 'var', v: vn}); it.placeText = ''; }
+  }
   else if (b.dataset.mv) {
     var j = i + Number(b.dataset.mv); if (j < 0 || j >= instItems.length) return;
     var x = instItems[i]; instItems[i] = instItems[j]; instItems[j] = x;
@@ -899,12 +1010,12 @@ $('instItems').addEventListener('click', function (e) {
   else if (b.dataset.plclose !== undefined) placeOpen = -1;
   else if (b.dataset.phH) {
     // ハウスのボタン：入っていなければ全体を入れる。入っていれば、そのハウスを外す
-    var h = b.dataset.phH, had = it.places.some(function (p) { return p.h === h; });
-    if (had) it.places = it.places.filter(function (p) { return p.h !== h; });
+    var h = b.dataset.phH, had = it.places.some(function (p) { return p.h === h && p.k !== 'var'; });
+    if (had) it.places = it.places.filter(function (p) { return p.h !== h || p.k === 'var'; });
     else { it.places.push({h: h, k: 'all'}); it.placeText = ''; }
   }
   else if (b.dataset.ppdel !== undefined) it.places.splice(Number(b.dataset.ppdel), 1);
-  else if (b.dataset.ppall !== undefined) { it.places = it.places.filter(function (p) { return p.h !== hn; }); it.places.push({h: hn, k: 'all'}); }
+  else if (b.dataset.ppall !== undefined) { it.places = it.places.filter(function (p) { return p.h !== hn || p.k === 'var'; }); it.places.push({h: hn, k: 'all'}); }
   else if (b.dataset.ppname) {
     var nm = b.dataset.ppname, idx = -1;
     it.places.forEach(function (p, pi) { if (p.h === hn && p.k === 'name' && p.v === nm) idx = pi; });
@@ -923,6 +1034,7 @@ $('instItems').addEventListener('click', function (e) {
 // ハウスの一部を足すときは、そのハウスの「全体」を外す
 function addPart(it, part) {
   it.places = it.places.filter(function (p) { return !(p.h === part.h && p.k === 'all'); });
+  it.placeText = '';
   if (!it.places.some(function (p) { return JSON.stringify(p) === JSON.stringify(part); })) it.places.push(part);
 }
 $('instAddTpl').addEventListener('click', function () {
@@ -999,18 +1111,21 @@ function renderDay() {
     if (c.warn.length) h += '<div class="warn">⚠ ' + esc(c.warn.join('・')) + '</div>';
     h += p.punches.map(function (x) {
       var fx = x.fix === '修正' ? '修正（もとは ' + esc(x.before) + '）' : x.fix === '追加' ? 'あとから追加' : x.fix === '取り消し' ? '取り消し' : '';
-      var row = '<div class="pl' + (x.fix === '取り消し' ? ' cancel' : '') + '"><span class="tm"><b>' + esc(x.type) + '</b>　' + esc(x.time) + (fx ? '　<span class="fx">' + fx + '</span>' : '') +
+      var hasBrk = x.brk !== null && x.brk !== undefined && x.brk !== '';
+      var row = '<div class="pl' + (x.fix === '取り消し' ? ' cancel' : '') + '"><span class="tm"><b>' + esc(x.type) + '</b>　' + esc(x.time) + (hasBrk ? '　休憩 ' + esc(x.brk) + '分' : '') + (fx ? '　<span class="fx">' + fx + '</span>' : '') +
         (x.memo ? '<br><span class="note">' + esc(x.memo) + '</span>' : '') + '</span>';
       if (x.fix !== '取り消し') row += '<span class="mini"><button type="button" data-edit="' + esc(x.id) + '">直す</button><button type="button" class="x" data-cancel="' + esc(x.id) + '">取り消す</button></span>';
       row += '</div>';
       if (editPunch === x.id) row += '<div class="inline"><div class="row"><div><label>時刻</label><input type="time" id="epTime" value="' + esc(pad2(x.time.split(':')[0]) + ':' + x.time.split(':')[1]) + '"></div>' +
         '<div><label>直した理由（あれば）</label><input type="text" id="epMemo" placeholder="例：押し忘れ"></div></div>' +
+        (x.type === '退勤' ? '<label>その日の休憩（分）</label><input type="number" min="0" max="600" id="epBrk" value="' + (hasBrk ? esc(x.brk) : '') + '" placeholder="空欄＝休憩の打刻から計算">' : '') +
         '<div class="row"><button class="sub" type="button" data-epcancel>やめる</button><button class="primary" type="button" data-epsave="' + esc(x.id) + '">直す</button></div></div>';
       return row;
     }).join('');
     h += '<details style="margin-top:10px"><summary class="note">＋ 打刻を足す（押し忘れなど）</summary><div class="inline"><div class="row">' +
       '<div><label>種類</label><select id="apType' + pi + '"><option>出勤</option><option>休憩開始</option><option>休憩終了</option><option>退勤</option></select></div>' +
       '<div><label>時刻</label><input type="time" id="apTime' + pi + '"></div></div>' +
+      '<label>休憩（分）（退勤を足すときだけ。空欄＝休憩の打刻から計算）</label><input type="number" min="0" max="600" id="apBrk' + pi + '" placeholder="例：15">' +
       '<label>理由（あれば）</label><input type="text" id="apMemo' + pi + '" placeholder="例：退勤の押し忘れ">' +
       '<button class="primary" type="button" data-add="' + pi + '" data-name="' + esc(p.name) + '">足す</button></div></details>';
     if (p.report) {
@@ -1033,7 +1148,9 @@ $('dayPeople').addEventListener('click', function (e) {
   else if (b.dataset.epsave) {
     var tm = $('epTime').value;
     if (!tm) { adminMsg('時刻を入れてください。', true); return; }
-    api('savePunch', {id: b.dataset.epsave, time: tm, memo: $('epMemo').value}, true).then(function (r) { editPunch = ''; dayData = r.day; renderDay(); adminMsg(r.message); }, adminFail);
+    var ep = {id: b.dataset.epsave, time: tm, memo: $('epMemo').value};
+    if ($('epBrk')) ep.brk = $('epBrk').value.trim();
+    api('savePunch', ep, true).then(function (r) { editPunch = ''; dayData = r.day; renderDay(); adminMsg(r.message); }, adminFail);
   } else if (b.dataset.cancel) {
     ask('この打刻を取り消しますか？（記録には「取り消し」として残ります）', '取り消す').then(function (ok) {
       if (ok) api('deletePunch', {id: b.dataset.cancel, memo: '管理者が取り消し'}, true).then(function (r) { dayData = r.day; renderDay(); adminMsg(r.message); }, adminFail);
@@ -1041,7 +1158,9 @@ $('dayPeople').addEventListener('click', function (e) {
   } else if (b.dataset.add !== undefined) {
     var i = b.dataset.add, tm2 = $('apTime' + i).value;
     if (!tm2) { adminMsg('時刻を入れてください。', true); return; }
-    api('savePunch', {date: dayData.date, name: b.dataset.name, type: $('apType' + i).value, time: tm2, memo: $('apMemo' + i).value}, true)
+    var ap = {date: dayData.date, name: b.dataset.name, type: $('apType' + i).value, time: tm2, memo: $('apMemo' + i).value};
+    if (ap.type === '退勤' && $('apBrk' + i).value.trim()) ap.brk = $('apBrk' + i).value.trim();
+    api('savePunch', ap, true)
       .then(function (r) { dayData = r.day; renderDay(); adminMsg(r.message); }, adminFail);
   }
 });
@@ -1083,7 +1202,7 @@ function renderTplList() {
     return '<div class="listRow"><span><span class="pri p' + t.priority + '">' + PRI[t.priority] + '</span> <span class="nm">' + esc(t.name) + '</span>' + (t.use ? '' : ' <span class="note">（使わない）</span>') +
       '<br><span class="note">' + scheduleText(t.schedule) + (t.seasonOnly ? '（シーズン中だけ）' : '') + '・工程' + t.steps.length + 'つ' +
       (t.steps.length ? '（' + t.steps.map(function (s) { return esc(stepKey(s)); }).join('→') + '）' : '') +
-      (t.steps.some(function (s) { return s.p; }) ? '・図解あり' : '') + (t.to !== '全員' ? '・' + esc(t.to) + 'さんあて' : '') + '</span></span>' +
+      (t.steps.some(function (s) { return s.p; }) ? '・図解あり' : '') + (toList(t.to)[0] !== '全員' ? '・' + esc(toList(t.to).join('さん・')) + 'さんあて' : '') + '</span></span>' +
       '<button class="sub sm" type="button" data-tedit="' + esc(t.id) + '">直す</button></div>';
   }).join('') : '<div class="note">まだテンプレートがありません。</div>';
   if (tplEdit) renderTplEdit();
@@ -1109,7 +1228,7 @@ function renderTplEdit() {
   $('tplEdit').innerHTML = '<h2>' + (t.id ? 'テンプレートを直す' : '新しいテンプレート') + '</h2>' +
     '<label>作業名</label><input type="text" data-tf="name" value="' + esc(t.name) + '" placeholder="例：ランナー回し">' +
     '<label>ふだんの優先順位</label><div class="pris">' + [1, 2, 3].map(function (p) { return '<button type="button" class="p' + p + (t.priority === p ? ' on' : '') + '" data-tpri="' + p + '">' + PRI[p] + '</button>'; }).join('') + '</div>' +
-    '<label>ふだんのあて先</label><select data-tf="to">' + toOptions(t.to) + '</select>' +
+    '<label>ふだんのあて先（何人でも選べます）</label>' + toButtons(t.to, 'data-tto') +
     '<label>説明（あれば）</label><textarea data-tf="desc" placeholder="例：伸びたランナーを、ベッドの外側へ回す作業です">' + esc(t.desc) + '</textarea>' +
     '<label>工程</label><div class="note">指示書では、この中からその日にやる工程を選べます。名前は短く、やり方・ねらいは詳しく書いてください。</div>' + t.steps.map(function (s, i) {
       var img = s.preview || (s.p ? photoUrl(s.p, 800) : '');
@@ -1153,6 +1272,7 @@ $('tplEdit').addEventListener('click', function (e) {
   if (!b) return;
   var box = b.closest('[data-si]'), si = box ? Number(box.dataset.si) : -1;
   if (b.dataset.tpri) { tplEdit.priority = Number(b.dataset.tpri); renderTplEdit(); }
+  else if (b.dataset.tto) { tplEdit.to = toggleTo(tplEdit.to, b.dataset.tto); renderTplEdit(); }
   else if (b.dataset.sadd !== undefined) { tplEdit.steps.push({n: '', t: ''}); renderTplEdit(); var ns = document.querySelectorAll('#tplEdit [data-sn]'); ns[ns.length - 1].focus(); }
   else if (b.dataset.smv) { var j = si + Number(b.dataset.smv); if (j < 0 || j >= tplEdit.steps.length) return; var x = tplEdit.steps[si]; tplEdit.steps[si] = tplEdit.steps[j]; tplEdit.steps[j] = x; renderTplEdit(); }
   else if (b.dataset.sdel !== undefined) { tplEdit.steps.splice(si, 1); renderTplEdit(); }
@@ -1283,6 +1403,7 @@ function renderSettings() {
   var cl = [['末日', '月末（1日〜末日）']];
   for (var i = 1; i <= 28; i++) cl.push([String(i), i + '日締め（前の月の' + (i + 1) + '日〜' + i + '日）']);
   $('closing').innerHTML = opts(cl, s.closing);
+  $('breakMode').innerHTML = opts((base.breakModes.length ? base.breakModes : ['退勤のときに入れる', '休憩のたびに打刻する']).map(function (m) { return [m, m]; }), s.breakMode || '退勤のときに入れる');
 }
 function renderCk() {
   $('ckList').innerHTML = ckItems.map(function (c, i) {
@@ -1309,7 +1430,7 @@ $('ckList').addEventListener('click', function (e) {
 });
 $('ckAdd').addEventListener('click', function () { ckItems.push({name: '', when: '毎日', use: true}); renderCk(); var ins = document.querySelectorAll('#ckList input[type=text]'); ins[ins.length - 1].focus(); });
 $('setSave').addEventListener('click', function () {
-  api('saveChecks', {items: ckItems, seasonStart: $('ssM').value + '-' + $('ssD').value, seasonEnd: $('seM').value + '-' + $('seD').value, closing: $('closing').value}, true)
+  api('saveChecks', {items: ckItems, seasonStart: $('ssM').value + '-' + $('ssD').value, seasonEnd: $('seM').value + '-' + $('seD').value, closing: $('closing').value, breakMode: $('breakMode').value}, true)
     .then(function (r) { setBase(r.base); renderSettings(); adminMsg(r.message); }, adminFail);
 });
 
@@ -1318,8 +1439,73 @@ var hsItems = [], plItems = [];
 function renderPlaces() {
   hsItems = base.houses.map(function (h) { return {name: h.name, use: h.use, split: h.split, beds: h.beds}; });
   plItems = base.places.map(function (p) { return {house: p.house, name: p.name, memo: p.memo, use: p.use}; });
-  renderHs(); renderPl();
+  vItems = (base.varieties || []).map(function (v) { return {name: v.name, use: v.use, places: JSON.parse(JSON.stringify(v.places || [])), addH: '', addK: 'bed', addS: 'N', addA: '1', addB: '1'}; });
+  renderHs(); renderPl(); renderV();
 }
+// ---- 品種（ハウスとベッド・通路の範囲） ----
+var vItems = [];
+function renderV() {
+  var hs = hsItems.filter(function (h) { return h.name; });
+  $('vList').innerHTML = vItems.map(function (v, i) {
+    var ah = hs.filter(function (h) { return h.name === v.addH; })[0] || hs[0], add = '';
+    if (ah) {
+      v.addH = ah.name;
+      var beds = Number(ah.beds) || 0;
+      if (!beds) v.addK = 'all';
+      add = '<div class="rng"><b style="font-size:15px">場所を足す</b><select data-vaf="addH">' + houseOpts(ah.name) + '</select>' +
+        '<select data-vaf="addK">' + opts(beds ? [['bed', 'ベッド'], ['aisle', '通路'], ['all', '全体']] : [['all', '全体']], v.addK) + '</select>';
+      if (v.addK !== 'all') {
+        var max = v.addK === 'bed' ? beds : beds + 1, nums = [];
+        for (var n = 1; n <= max; n++) nums.push([String(n), String(n)]);
+        if (ah.split) add += '<select data-vaf="addS">' + opts([['N', '北 N'], ['S', '南 S']], v.addS) + '</select>';
+        add += '<select data-vaf="addA">' + opts(nums, v.addA) + '</select>〜<select data-vaf="addB">' + opts(nums, v.addB) + '</select>';
+      }
+      add += '<button type="button" data-vadd>足す</button></div>';
+    }
+    return '<div class="vEd hbox" data-vi="' + i + '"><div class="vTop"><input type="text" data-vf="name" value="' + esc(v.name) + '" placeholder="品種の名前　例：恋みのり">' +
+      '<label class="inl" style="margin:0"><input type="checkbox" data-vf="use"' + (v.use ? ' checked' : '') + '>使う</label>' +
+      '<span class="mini"><button type="button" data-vmv="-1" aria-label="上へ">↑</button><button type="button" data-vmv="1" aria-label="下へ">↓</button><button type="button" class="x" data-vdel>消す</button></span></div>' +
+      (v.places.length ? '<div class="parts">' + v.places.map(function (p, pi) {
+        return '<span class="part">' + esc(placeText([p])) + '<button type="button" data-vpdel="' + pi + '" aria-label="外す">×</button></span>';
+      }).join('') + '</div>' : '<div class="note">場所はまだ入っていません（指示書では名前だけ出ます）。</div>') + add + '</div>';
+  }).join('') || '<div class="note">品種はまだありません。</div>';
+}
+$('vList').addEventListener('input', function (e) { var r = e.target.closest('[data-vi]'); if (r && e.target.dataset.vf === 'name') vItems[Number(r.dataset.vi)].name = e.target.value; });
+$('vList').addEventListener('change', function (e) {
+  var r = e.target.closest('[data-vi]');
+  if (!r) return;
+  var v = vItems[Number(r.dataset.vi)], f = e.target.dataset.vaf;
+  if (e.target.dataset.vf === 'use') v.use = e.target.checked;
+  else if (f) {
+    v[f] = e.target.value;
+    if (f === 'addH' || f === 'addK') { v.addA = '1'; v.addB = '1'; renderV(); }
+  }
+});
+$('vList').addEventListener('click', function (e) {
+  var r = e.target.closest('[data-vi]'), b = e.target.closest('button');
+  if (!r || !b) return;
+  var i = Number(r.dataset.vi), v = vItems[i];
+  if (b.dataset.vmv) { var j = i + Number(b.dataset.vmv); if (j < 0 || j >= vItems.length) return; vItems[i] = vItems[j]; vItems[j] = v; }
+  else if (b.dataset.vdel !== undefined) vItems.splice(i, 1);
+  else if (b.dataset.vpdel !== undefined) v.places.splice(Number(b.dataset.vpdel), 1);
+  else if (b.dataset.vadd !== undefined) {
+    if (v.addK === 'all') { v.places = v.places.filter(function (p) { return p.h !== v.addH; }); v.places.push({h: v.addH, k: 'all'}); }
+    else {
+      var ah = houseByNameEd(v.addH), a = Number(v.addA), z = Number(v.addB);
+      if (a > z) { var y = a; a = z; z = y; }
+      var w = {places: v.places};
+      addPart(w, {h: v.addH, k: v.addK, s: ah && ah.split ? v.addS : '', a: a, b: z});
+      v.places = w.places;
+    }
+  }
+  else return;
+  renderV();
+});
+function houseByNameEd(n) { return hsItems.filter(function (h) { return h.name === n; })[0]; }
+$('vAdd').addEventListener('click', function () {
+  vItems.push({name: '', use: true, places: [], addH: '', addK: 'bed', addS: 'N', addA: '1', addB: '1'}); renderV();
+  var ins = document.querySelectorAll('#vList [data-vf="name"]'); ins[ins.length - 1].focus();
+});
 function bedsText(h) {
   var n = Number(h.beds) || 0;
   if (!n) return 'ベッドなし';
@@ -1355,7 +1541,7 @@ $('hsList').addEventListener('input', function (e) {
   h[f] = f === 'split' ? e.target.checked : e.target.value;
   $('hsList').querySelector('[data-bt="' + r.dataset.hi + '"]').textContent = h.name + '：' + bedsText(h);
 });
-$('hsList').addEventListener('change', function (e) { if (e.target.dataset.hf === 'name') renderPl(); });
+$('hsList').addEventListener('change', function (e) { if (e.target.dataset.hf) { renderPl(); renderV(); } });
 $('hsAdd').addEventListener('click', function () { hsItems.push({name: '', use: '', split: false, beds: 0}); renderHs(); var ins = document.querySelectorAll('#hsList [data-hf="name"]'); ins[ins.length - 1].focus(); });
 $('plList').addEventListener('input', function (e) { var r = e.target.closest('[data-pi]'), f = e.target.dataset.pf; if (r && f && f !== 'use' && f !== 'house') plItems[Number(r.dataset.pi)][f] = e.target.value; });
 $('plList').addEventListener('change', function (e) {
@@ -1378,7 +1564,8 @@ $('plAdd').addEventListener('click', function () {
   var ins = document.querySelectorAll('#plList [data-pf="name"]'); ins[ins.length - 1].focus();
 });
 $('placeSave').addEventListener('click', function () {
-  api('savePlaces', {houses: hsItems.map(function (h) { return {name: h.name.trim(), use: h.use, split: h.split, beds: Number(h.beds) || 0}; }), places: plItems}, true)
+  api('savePlaces', {houses: hsItems.map(function (h) { return {name: h.name.trim(), use: h.use, split: h.split, beds: Number(h.beds) || 0}; }), places: plItems,
+    varieties: vItems.map(function (v) { return {name: v.name.trim(), use: v.use, places: v.places}; })}, true)
     .then(function (r) { setBase(r.base); renderPlaces(); adminMsg(r.message); }, adminFail);
 });
 
