@@ -248,7 +248,7 @@ td.n,th.n{text-align:center;white-space:nowrap}
 <div class="screen" id="s-out">
   <div class="card">
     <h2 id="outTitle">退勤の報告</h2>
-    <div class="note">今日の作業を報告してから退勤します。</div>
+    <div class="note" id="outNote">今日の作業を報告してから退勤します。</div>
   </div>
   <div class="card" id="outBrkCard">
     <h2>今日の休憩時間</h2>
@@ -265,8 +265,8 @@ td.n,th.n{text-align:center;white-space:nowrap}
     <div id="outChk"></div>
   </div>
   <div class="card">
-    <h2>今日の作業内容</h2>
-    <textarea id="outWork" placeholder="例：0番ハウスのランナー取り、3番の見回り（気になる株なし）"></textarea>
+    <div id="outWorkBox"><h2>今日の作業内容</h2>
+    <textarea id="outWork" placeholder="例：0番ハウスのランナー取り、3番の見回り（気になる株なし）"></textarea></div>
     <button class="primary" id="outBtn" type="button">退勤する</button>
     <button class="sub" id="outBack" type="button">まだ退勤しない（戻る）</button>
     <div class="status err" id="outStatus" role="status" aria-live="polite"></div>
@@ -314,6 +314,7 @@ td.n,th.n{text-align:center;white-space:nowrap}
     <div class="atab" id="t-inst" style="display:none">
       <div class="card">
         <h2>指示書</h2>
+        <div class="warn" id="instOffNote" style="display:none;margin-bottom:8px">今は「指示書を使わない」設定です。ここで作った指示は従業員の画面に出ません（「チェック項目・設定」で「使う」に戻すと出ます）。</div>
         <div class="row"><div><label for="instDate">日付</label><input id="instDate" type="date"></div>
           <div><label>&nbsp;</label><div class="mini" style="gap:8px"><button type="button" id="instToday">今日</button><button type="button" id="instTomorrow">明日</button></div></div></div>
         <div class="dayState" id="instState"></div>
@@ -410,6 +411,9 @@ td.n,th.n{text-align:center;white-space:nowrap}
         <h2 style="margin-top:18px">休憩の入れ方</h2>
         <div class="note">「退勤のときに入れる」は、退勤の報告で今日の休憩時間（なし・15分・手入力）を入れます。「休憩のたびに打刻する」は、前のやり方（休憩開始・休憩終了のボタン）です。切りかえても、これまでの記録の計算は変わりません。</div>
         <select id="breakMode"></select>
+        <h2 style="margin-top:18px">指示書</h2>
+        <div class="note">「使わない」にすると、打刻だけになります（出勤しても指示は出ず、退勤は休憩時間を入れるだけ）。作った指示書・テンプレート・チェック項目は消えないので、「使う」に戻せばそのまま使えます。</div>
+        <select id="instMode"></select>
         <button class="primary" type="button" id="setSave">チェック項目と設定を保存</button>
       </div>
     </div>
@@ -590,7 +594,8 @@ function renderMe() {
     '退勤済み': '<div class="note">今日はもう退勤しています。打刻をまちがえたときは、管理者に伝えてください。</div>'
   };
   $('meActs').innerHTML = acts[me.state] || '';
-  $('instCard').style.display = me.state === '出勤前' ? 'none' : '';
+  // 指示書を使わない設定のときは、指示の欄を出さない（打刻だけ）
+  $('instCard').style.display = me.state === '出勤前' || me.instOff ? 'none' : '';
   $('meInst').innerHTML = me.items.length ? me.items.map(instHtml).join('') : '<div class="note">今日の指示はありません。</div>';
   if (me.state === '出勤前' || me.state === '退勤済み') $('meConfirm').innerHTML = me.confirmed ? '<div class="done">✓ ' + esc(me.confirmed) + ' に確認しました</div>' : '';
   else $('meConfirm').innerHTML = me.confirmed ? '<div class="done">✓ ' + esc(me.confirmed) + ' に確認しました</div>' :
@@ -649,7 +654,8 @@ $('meActs').addEventListener('click', function (e) {
   if (act === '退勤') { openOut(); return; }
   api('punch', {name: who, pin: pin, type: act}).then(function (r) {
     me = r.person;
-    if (act === '出勤') {
+    if (act === '出勤' && me.instOff) done(r.message + '。\n今日もよろしくお願いします。');
+    else if (act === '出勤') {
       renderMe(); setMsg('meStatus', r.message + '。今日の指示を読んで、「指示を確認しました」を押してください。');
       setTimeout(function () { $('instCard').scrollIntoView({behavior: 'smooth'}); }, 400);
     } else done(r.message);
@@ -669,7 +675,7 @@ function openOut() {
     return {name: it.name || it.text.split('\n')[0], place: it.place || '', priority: it.priority, status: '', note: '',
       steps: it.tpl ? it.tpl.steps.map(function (s) { return s.n || String(s.t || '').split('\n')[0]; }) : []};
   });
-  $('outTitle').textContent = me.name + 'さんの退勤の報告';
+  $('outTitle').textContent = me.name + (me.instOff ? 'さんの退勤' : 'さんの退勤の報告');
   $('outProgCard').style.display = outProg.length ? '' : 'none';
   $('outProg').innerHTML = outProg.map(function (p, i) {
     return '<div class="prog"><div class="ihead"><span class="pri p' + p.priority + '">' + PRI[p.priority] + '</span></div>' +
@@ -681,6 +687,9 @@ function openOut() {
   $('outChkCard').style.display = me.checks.length ? '' : 'none';
   $('outChk').innerHTML = me.checks.map(function (c, i) { return '<label class="chk"><input type="checkbox" data-c="' + i + '">' + esc(c) + '</label>'; }).join('');
   $('outWork').value = '';
+  // 指示書を使わないときは、作業内容の欄も出さない（休憩時間だけ）
+  $('outWorkBox').style.display = me.instOff ? 'none' : '';
+  $('outNote').textContent = me.instOff ? (me.askBreak ? '今日の休憩時間を選んでから退勤します。' : '「退勤する」を押してください。') : '今日の作業を報告してから退勤します。';
   // 休憩時間（退勤のときに入れる形で、今日は休憩を打刻していないとき）
   outBrk = null;
   $('outBrkCard').style.display = me.askBreak ? '' : 'none';
@@ -772,7 +781,7 @@ function adminMsg(m, err) { setMsg('adminStatus', m, err); }
 function adminFail(e) { adminMsg(e.message, true); }
 function setBase(r) {
   base = {today: r.today, staff: r.staff, templates: r.templates, checks: r.checks, settings: r.settings, status: r.status, forgot: r.forgot,
-    houses: r.houses || [], places: r.places || [], varieties: r.varieties || [], breakModes: r.breakModes || []};
+    houses: r.houses || [], places: r.places || [], varieties: r.varieties || [], breakModes: r.breakModes || [], instModes: r.instModes || ['使う', '使わない']};
 }
 function refreshBase() { return api('adminBase', {}, true).then(function (r) { setBase(r); renderTab(); }, adminFail); }
 
@@ -789,6 +798,7 @@ function switchTab(name) {
   tab = name; adminMsg('');
   document.querySelectorAll('#adminTabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === name); });
   document.querySelectorAll('.atab').forEach(function (t) { t.style.display = t.id === 't-' + name ? '' : 'none'; });
+  $('instOffNote').style.display = base.settings.instMode === '使わない' ? '' : 'none';
   if (name === 'inst') loadInst($('instDate').value || base.today);
   else if (name === 'day') loadDay($('dayDate').value || base.today);
   else if (name === 'month') loadMonth($('monthInput').value || defaultMonth());
@@ -809,7 +819,7 @@ function renderToday() {
   $('todayBody').innerHTML = base.status.length ? base.status.map(function (s) {
     return '<tr><td><b>' + esc(s.name) + '</b>' + (s.test ? '<br><span class="note">試験用</span>' : '') + '</td><td><span class="chip s-' + esc(s.state) + '">' + esc(s.state) + '</span></td>' +
       '<td class="n">' + esc(s.in || '―') + '</td><td class="n">' + esc(s.out || '―') + '</td><td class="n">' + (s.out ? hmShort(s.workMin) : '―') + '</td>' +
-      '<td class="n">' + (s.confirmed ? '✓ ' + esc(s.confirmed) : (s.state === '出勤前' ? '―' : '<span class="warn">まだ</span>')) + '</td>' +
+      '<td class="n">' + (s.confirmed ? '✓ ' + esc(s.confirmed) : (s.state === '出勤前' || base.settings.instMode === '使わない' ? '―' : '<span class="warn">まだ</span>')) + '</td>' +
       '<td class="n">' + (s.reported ? '✓' : '―') + '</td></tr>';
   }).join('') : '<tr><td colspan="7" class="note">従業員が登録されていません。</td></tr>';
   $('forgot').innerHTML = base.forgot.length ? base.forgot.map(function (f) {
@@ -1405,6 +1415,7 @@ function renderSettings() {
   for (var i = 1; i <= 28; i++) cl.push([String(i), i + '日締め（前の月の' + (i + 1) + '日〜' + i + '日）']);
   $('closing').innerHTML = opts(cl, s.closing);
   $('breakMode').innerHTML = opts((base.breakModes.length ? base.breakModes : ['退勤のときに入れる', '休憩のたびに打刻する']).map(function (m) { return [m, m]; }), s.breakMode || '退勤のときに入れる');
+  $('instMode').innerHTML = opts(base.instModes.map(function (m) { return [m, m]; }), s.instMode || '使う');
 }
 function renderCk() {
   $('ckList').innerHTML = ckItems.map(function (c, i) {
@@ -1431,7 +1442,7 @@ $('ckList').addEventListener('click', function (e) {
 });
 $('ckAdd').addEventListener('click', function () { ckItems.push({name: '', when: '毎日', use: true}); renderCk(); var ins = document.querySelectorAll('#ckList input[type=text]'); ins[ins.length - 1].focus(); });
 $('setSave').addEventListener('click', function () {
-  api('saveChecks', {items: ckItems, seasonStart: $('ssM').value + '-' + $('ssD').value, seasonEnd: $('seM').value + '-' + $('seD').value, closing: $('closing').value, breakMode: $('breakMode').value}, true)
+  api('saveChecks', {items: ckItems, seasonStart: $('ssM').value + '-' + $('ssD').value, seasonEnd: $('seM').value + '-' + $('seD').value, closing: $('closing').value, breakMode: $('breakMode').value, instMode: $('instMode').value}, true)
     .then(function (r) { setBase(r.base); renderSettings(); adminMsg(r.message); }, adminFail);
 });
 
