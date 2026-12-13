@@ -360,7 +360,7 @@ td.n,th.n{text-align:center;white-space:nowrap}
     <div class="atab" id="t-place" style="display:none">
       <div class="card">
         <h2>ハウスとベッド</h2>
-        <div class="note">ベッドは入口に近いほうが1番。通路は、通路1がベッド1の手前、通路2がベッド1と2の間です（端の通路も数えます）。北と南に分かれるハウスは、片側の本数を入れてください（北 N1〜、南 S1〜）。</div>
+        <div class="note">ベッドは入口に近いほうが1番。通路は、1番目の通路がベッド1の手前、2番目がベッド1と2の間です（端の通路も数えます）。呼び方はハウスの見取り図と同じです（ベッド＝北1・南1、通路＝N1・S1。北と南に分かれないハウスは、ベッド1・通1）。北と南に分かれるハウスは、片側の本数を入れてください。</div>
         <div id="hsList"></div>
         <button class="sub" type="button" id="hsAdd">＋ ハウスを追加</button>
       </div>
@@ -372,7 +372,7 @@ td.n,th.n{text-align:center;white-space:nowrap}
       </div>
       <div class="card">
         <h2>ハウスの中の区分け</h2>
-        <div class="note">事務所・受付など、名前で呼ぶ場所を入れておくと、指示書で選べます。メモには「N1〜N10」など、どこかを書いておけます。</div>
+        <div class="note">事務所・受付など、名前で呼ぶ場所を入れておくと、指示書で選べます。メモには「北1〜北10」など、どこかを書いておけます。</div>
         <div id="plList"></div>
         <button class="sub" type="button" id="plAdd">＋ 区分けを追加</button>
         <button class="primary" type="button" id="placeSave">場所を保存（ハウス・品種・区分け）</button>
@@ -866,8 +866,9 @@ function placeText(places) {
     var s = '', range = function (head) { return head + p.a + (p.b !== p.a ? '〜' + head + p.b : ''); };
     if (p.k === 'all') s = '全体';
     else if (p.k === 'name') s = p.v;
-    else if (p.k === 'bed') s = p.s ? range(p.s) : 'ベッド' + range('');
-    else if (p.k === 'aisle') s = '通路' + range(p.s || '');
+    // 呼び方はハウスの見取り図に合わせる（GAS と同じ）
+    else if (p.k === 'bed') s = p.s ? range(p.s === 'S' ? '南' : '北') : 'ベッド' + range('');
+    else if (p.k === 'aisle') s = range(p.s || '通');
     if (s && parts[p.h].indexOf(s) < 0) parts[p.h].push(s);
   });
   return head.concat(order.map(function (h) { return h + ' ' + parts[h].join('・'); })).join('、');
@@ -954,7 +955,7 @@ function placeEdHtml(it, i) {
         var max = k === 'bed' ? hs.beds : hs.beds + 1, nums = '';
         for (var n = 1; n <= max; n++) nums += '<option value="' + n + '">' + n + '</option>';
         h += '<div class="rng" data-rk="' + k + '"><b style="font-size:15px">' + (k === 'bed' ? 'ベッド' : '通路') + '</b>' +
-          (hs.split ? '<select data-rs><option value="N">北 N</option><option value="S">南 S</option></select>' : '') +
+          (hs.split ? '<select data-rs>' + (k === 'bed' ? '<option value="N">北</option><option value="S">南</option>' : '<option value="N">N（北側）</option><option value="S">S（南側）</option>') + '</select>' : '') +
           '<select data-ra>' + nums + '</select>〜<select data-rb>' + nums + '</select><button type="button" data-radd>足す</button></div>';
       });
     }
@@ -1457,7 +1458,7 @@ function renderV() {
       if (v.addK !== 'all') {
         var max = v.addK === 'bed' ? beds : beds + 1, nums = [];
         for (var n = 1; n <= max; n++) nums.push([String(n), String(n)]);
-        if (ah.split) add += '<select data-vaf="addS">' + opts([['N', '北 N'], ['S', '南 S']], v.addS) + '</select>';
+        if (ah.split) add += '<select data-vaf="addS">' + opts(v.addK === 'bed' ? [['N', '北'], ['S', '南']] : [['N', 'N（北側）'], ['S', 'S（南側）']], v.addS) + '</select>';
         add += '<select data-vaf="addA">' + opts(nums, v.addA) + '</select>〜<select data-vaf="addB">' + opts(nums, v.addB) + '</select>';
       }
       add += '<button type="button" data-vadd>足す</button></div>';
@@ -1509,7 +1510,7 @@ $('vAdd').addEventListener('click', function () {
 function bedsText(h) {
   var n = Number(h.beds) || 0;
   if (!n) return 'ベッドなし';
-  return h.split ? 'ベッド N1〜N' + n + '・S1〜S' + n + '、通路 N1〜N' + (n + 1) + '・S1〜S' + (n + 1) : 'ベッド 1〜' + n + '、通路 1〜' + (n + 1);
+  return h.split ? 'ベッド 北1〜北' + n + '・南1〜南' + n + '、通路 N1〜N' + (n + 1) + '・S1〜S' + (n + 1) : 'ベッド 1〜' + n + '、通路 通1〜通' + (n + 1);
 }
 function renderHs() {
   $('hsList').innerHTML = hsItems.map(function (h, i) {
@@ -1529,7 +1530,7 @@ function renderPl() {
   $('plList').innerHTML = plItems.map(function (p, i) {
     return '<div class="plRow" data-pi="' + i + '"><select data-pf="house">' + houseOpts(p.house) + '</select>' +
       '<input type="text" data-pf="name" value="' + esc(p.name) + '" placeholder="名前　例：紅ほっぺ">' +
-      '<input type="text" class="wide" data-pf="memo" value="' + esc(p.memo) + '" placeholder="メモ　例：N1〜N10">' +
+      '<input type="text" class="wide" data-pf="memo" value="' + esc(p.memo) + '" placeholder="メモ　例：北1〜北10">' +
       '<label class="inl" style="margin:0"><input type="checkbox" data-pf="use"' + (p.use ? ' checked' : '') + '>使う</label>' +
       '<span class="mini"><button type="button" data-pmv="-1" aria-label="上へ">↑</button><button type="button" data-pmv="1" aria-label="下へ">↓</button><button type="button" class="x" data-pdel>消す</button></span></div>';
   }).join('') || '<div class="note">区分けはまだありません。</div>';
