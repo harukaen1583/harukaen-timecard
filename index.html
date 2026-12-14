@@ -332,6 +332,7 @@ td.n,th.n{text-align:center;white-space:nowrap}
           <button class="sub" type="button" id="instCopy">前の日の指示をコピー</button>
         </div>
         <button class="primary" type="button" id="instSave">この日の指示書を保存</button>
+        <div class="status" id="instSaveStatus" role="status" aria-live="polite" style="font-size:18px"></div>
         <div class="note">保存していない日は、テンプレートの「自動で入れる日」に合わせた指示が、そのまま従業員に出ます。</div>
       </div>
     </div>
@@ -855,6 +856,7 @@ function loadInst(date) {
   return api('adminDay', {date: date}, true).then(function (r) { setInst(r); }, adminFail);
 }
 function setInst(day) {
+  setMsg('instSaveStatus', '');
   instLoadedDate = day.date;
   instSaved = day.instructions.saved;
   instItems = day.instructions.items.map(editItem);
@@ -1126,13 +1128,19 @@ $('instCopy').addEventListener('click', function () {
     });
   }, adminFail);
 });
+// 保存の結果は、画面の上だけでなく保存ボタンのすぐ下にも出す（下までスクロールしていると上の表示が見えないため）
+function instMsg(m, err) { adminMsg(m, err); setMsg('instSaveStatus', m, err); }
 $('instSave').addEventListener('click', function () {
   for (var i = 0; i < instItems.length; i++) {
     var it = instItems[i], t = it.templateId ? tplById(it.templateId) : null;
-    if (!it.templateId && !it.text.trim()) { adminMsg((i + 1) + '番目の指示の内容が空です。', true); return; }
-    if (t && t.steps.length && !it.steps.length) { adminMsg((i + 1) + '番目の指示（' + t.name + '）の工程を1つ以上選んでください。', true); return; }
+    if (!it.templateId && !it.text.trim()) { instMsg((i + 1) + '番目の指示（自由に書く）の内容が空です。書くか、「消す」で外してください。', true); return; }
+    if (t && t.steps.length && !it.steps.length) { instMsg((i + 1) + '番目の指示（' + t.name + '）の工程を1つ以上選んでください。', true); return; }
   }
-  api('saveInstructions', {date: instLoadedDate, items: instItems}, true).then(function (r) { setInst(r.day); adminMsg(r.message); }, adminFail);
+  instMsg('保存しています…');
+  api('saveInstructions', {date: instLoadedDate, items: instItems}, true).then(function (r) {
+    setInst(r.day);
+    instMsg('✓ ' + jpDate(r.day.date) + 'の指示書を保存しました（' + instItems.length + '件）。この日に出勤した人の画面に出ます。');
+  }, function (e) { instMsg('保存できませんでした：' + e.message, true); });
 });
 function changeInstDate(date) {
   if (instDirty) {
