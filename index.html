@@ -617,8 +617,11 @@ function toList(v) { var a = String(v || '').split('、').map(function (s) { ret
 function toLabel(to) {
   var a = toList(to);
   if (a[0] === '全員') return '全員へ';
-  var others = a.filter(function (n) { return !me || n !== me.name; });
-  return others.length < a.length ? (others.length ? 'あなたと' + others.join('さん・') + 'さんへ' : 'あなたへ') : a.join('さん・') + 'さんへ';
+  // 「あなた」ではなく呼び名（下の名前）で。本人が先、ほかの人はそのあと
+  var calls = (me && me.calls) || {};
+  var mine = a.filter(function (n) { return me && n === me.name; });
+  var list = mine.concat(a.filter(function (n) { return !me || n !== me.name; }));
+  return list.map(function (n) { return (calls[n] || n) + 'さん'; }).join('と') + 'へ';
 }
 function instHtml(it, i) {
   var html = '<div class="inst"><div class="ihead"><span class="inum">' + (i + 1) + '</span>' +
@@ -1399,8 +1402,8 @@ function renderStaffList() {
   if (staffEdit) renderStaffEdit();
 }
 function openStaff(s) {
-  staffEdit = s ? {orig: s.name, name: s.name, pin: s.pin, active: s.active, test: s.test, joined: s.joined, left: s.left, order: s.order === null ? '' : s.order}
-    : {orig: '', name: '', pin: '', active: true, test: false, joined: base.today, left: '', order: ''};
+  staffEdit = s ? {orig: s.name, name: s.name, call: s.call || '', pin: s.pin, active: s.active, test: s.test, joined: s.joined, left: s.left, order: s.order === null ? '' : s.order}
+    : {orig: '', name: '', call: '', pin: '', active: true, test: false, joined: base.today, left: '', order: ''};
   renderStaffEdit();
   $('staffEdit').style.display = '';
   $('staffEdit').scrollIntoView({behavior: 'smooth'});
@@ -1412,6 +1415,8 @@ function renderStaffEdit() {
   $('staffEdit').innerHTML = '<h2>' + (s.orig ? esc(s.orig) + 'さんを直す' : '従業員を追加') + '</h2>' +
     '<label>名前</label><input type="text" id="seName" value="' + esc(s.name) + '"' + (s.orig ? ' readonly' : '') + ' placeholder="例：山田">' +
     (s.orig ? '<div class="note">名前は変えられません（過去の記録と合わなくなるため）。</div>' : '<div class="note">名前の一覧に出る名前です。あとから変えられないので、決めてから入れてください。</div>') +
+    '<label>呼び名（下の名前）</label><input type="text" id="seCall" maxlength="20" value="' + esc(s.call) + '" placeholder="例：夕子">' +
+    '<div class="note">指示書で「夕子さんへ」のように出ます。空なら名前のまま出ます。</div>' +
     '<label>暗証番号（4桁の数字）</label><input type="text" id="sePin" inputmode="numeric" maxlength="4" value="' + esc(s.pin) + '" placeholder="例：0518">' +
     '<div class="row"><div><label>入社日</label><input type="date" id="seJoined" value="' + esc(s.joined) + '"></div><div><label>退社日</label><input type="date" id="seLeft" value="' + esc(s.left) + '"></div></div>' +
     '<label>並び順（小さい数ほど上。空欄なら最後）</label><input type="number" id="seOrder" value="' + esc(s.order) + '">' +
@@ -1430,7 +1435,7 @@ $('staffEdit').addEventListener('click', function (e) {
     var go = left && active ? ask('退社日が入っていますが「在籍」にチェックが付いています。このまま保存しますか？', '保存する') : Promise.resolve(true);
     go.then(function (ok) {
       if (!ok) return;
-      api('saveStaff', {orig: staffEdit.orig, name: $('seName').value.trim(), pin: pinV, joined: $('seJoined').value, left: left,
+      api('saveStaff', {orig: staffEdit.orig, name: $('seName').value.trim(), call: $('seCall').value.trim(), pin: pinV, joined: $('seJoined').value, left: left,
         order: $('seOrder').value, active: active, test: $('seTest').checked}, true)
         .then(function (r) { staffEdit = null; $('staffEdit').style.display = 'none'; setBase(r.base); renderStaffList(); adminMsg(r.message); }, adminFail);
     });
