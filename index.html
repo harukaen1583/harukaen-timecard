@@ -597,8 +597,10 @@ function renderMe() {
   $('meActs').innerHTML = acts[me.state] || '';
   // 指示書を使わない設定のときは、指示の欄を出さない（打刻だけ）
   $('instCard').style.display = me.state === '出勤前' || me.instOff ? 'none' : '';
-  $('meInst').innerHTML = me.items.length ? me.items.map(instHtml).join('') : '<div class="note">今日の指示はありません。</div>';
-  if (me.state === '出勤前' || me.state === '退勤済み') $('meConfirm').innerHTML = me.confirmed ? '<div class="done">✓ ' + esc(me.confirmed) + ' に確認しました</div>' : '';
+  // 指示がないのは出し忘れのこともあるので、社長に確かめてもらう（「確認しました」も出さない）
+  $('meInst').innerHTML = me.items.length ? me.items.map(instHtml).join('') : '<div class="warn">今日の指示を社長に確認してください。</div>';
+  if (!me.items.length) $('meConfirm').innerHTML = '';
+  else if (me.state === '出勤前' || me.state === '退勤済み') $('meConfirm').innerHTML = me.confirmed ? '<div class="done">✓ ' + esc(me.confirmed) + ' に確認しました</div>' : '';
   else $('meConfirm').innerHTML = me.confirmed ? '<div class="done">✓ ' + esc(me.confirmed) + ' に確認しました</div>' :
     '<button class="primary" type="button" id="confirmBtn">指示を確認しました</button>';
 }
@@ -657,7 +659,7 @@ $('meActs').addEventListener('click', function (e) {
     me = r.person;
     if (act === '出勤' && me.instOff) done(r.message + '。\n今日もよろしくお願いします。');
     else if (act === '出勤') {
-      renderMe(); setMsg('meStatus', r.message + '。今日の指示を読んで、「指示を確認しました」を押してください。');
+      renderMe(); setMsg('meStatus', r.message + (me.items.length ? '。今日の指示を読んで、「指示を確認しました」を押してください。' : '。今日の指示を社長に確認してください。'));
       setTimeout(function () { $('instCard').scrollIntoView({behavior: 'smooth'}); }, 400);
     } else done(r.message);
   }, function (e) { setMsg('meStatus', e.message, true); });
