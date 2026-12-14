@@ -60,7 +60,9 @@ button{cursor:pointer}button:disabled{opacity:.55}
 .a-in{background:#2f7d4a}.a-bs{background:#b7791f}.a-be{background:#2f7d4a}.a-out{background:#1f5a8a}
 /* 指示 */
 .inst{border:2px solid #dde4ea;border-left-width:8px;border-radius:12px;padding:12px;margin-top:10px;background:#fff}
-.inst.p1{border-left-color:#b42318}.inst.p2{border-left-color:#d4a017}.inst.p3{border-left-color:#a3aab0}
+.inst{border-left-color:#1f5a8a}
+/* 指示の番号（上から順に。優先順位の言葉は使わない） */
+.inum{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;padding:0 6px;border-radius:50%;background:#1f5a8a;color:#fff;font-size:20px;font-weight:800}
 .pri{display:inline-block;font-size:13px;font-weight:800;padding:2px 8px;border-radius:6px}
 .pri.p1{background:#fdeeec;color:#b42318}.pri.p2{background:#fdf6e3;color:#7a5306}.pri.p3{background:#f1f2f3;color:#57606a}
 .ihead{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -325,9 +327,9 @@ td.n,th.n{text-align:center;white-space:nowrap}
         <button class="sub" type="button" id="instAddTpl">＋ テンプレートから選ぶ</button>
         <div class="picker" id="instPicker" style="display:none"></div>
         <button class="sub" type="button" id="instAddFree">＋ 自由に書く</button>
+        <div class="note">作業名を押した順に、上から 1・2・3… と番号が付きます。従業員の画面も同じ順に出ます。順番は ↑↓ で入れかえられます。</div>
         <div class="row">
           <button class="sub" type="button" id="instCopy">前の日の指示をコピー</button>
-          <button class="sub" type="button" id="instSort">優先順位の順に並べる</button>
         </div>
         <button class="primary" type="button" id="instSave">この日の指示書を保存</button>
         <div class="note">保存していない日は、テンプレートの「自動で入れる日」に合わせた指示が、そのまま従業員に出ます。</div>
@@ -615,7 +617,7 @@ function toLabel(to) {
   return others.length < a.length ? (others.length ? 'あなたと' + others.join('さん・') + 'さんへ' : 'あなたへ') : a.join('さん・') + 'さんへ';
 }
 function instHtml(it, i) {
-  var html = '<div class="inst p' + it.priority + '"><div class="ihead"><span class="pri p' + it.priority + '">' + PRI[it.priority] + '</span>' +
+  var html = '<div class="inst"><div class="ihead"><span class="inum">' + (i + 1) + '</span>' +
     '<span class="to' + (toList(it.to)[0] === '全員' ? '' : ' me') + '">' + esc(toLabel(it.to)) + '</span></div>';
   html += placeHtml(it);
   if (it.name) html += '<div class="iname">' + esc(it.name) + '</div>' + (it.text ? '<div class="itext">' + esc(it.text) + '</div>' : '');
@@ -685,7 +687,7 @@ function openOut() {
   $('outTitle').textContent = me.name + (simple ? 'さんの退勤' : 'さんの退勤の報告');
   $('outProgCard').style.display = outProg.length ? '' : 'none';
   $('outProg').innerHTML = outProg.map(function (p, i) {
-    return '<div class="prog"><div class="ihead"><span class="pri p' + p.priority + '">' + PRI[p.priority] + '</span></div>' +
+    return '<div class="prog"><div class="ihead"><span class="inum">' + (i + 1) + '</span></div>' +
       (p.place ? '<div class="ploc">場所：' + esc(p.place) + '</div>' : '') + '<div class="iname" style="font-size:18px">' + esc(p.name) + '</div>' +
       (p.steps.length ? '<div class="ploc">→ ' + p.steps.map(esc).join('　→ ') + '</div>' : '') +
       '<div class="seg" data-i="' + i + '">' + PROGRESS.map(function (s) { return '<button type="button" data-st="' + s + '">' + s + '</button>'; }).join('') + '</div>' +
@@ -935,10 +937,9 @@ function renderInst() {
   $('instItems').innerHTML = shown.length ? shown.map(function (x, n) {
     var it = x.it, i = x.i;
     var t = it.templateId ? tplById(it.templateId) : null;
-    return '<div class="ed p' + it.priority + '" data-i="' + i + '"><div class="edTop"><b>' + (n + 1) + '. ' + esc(it.templateId ? (t ? t.name : it.name) : '自由に書いた指示') + '</b>' +
+    return '<div class="ed" data-i="' + i + '"><div class="edTop"><b><span class="inum">' + (n + 1) + '</span> ' + esc(it.templateId ? (t ? t.name : it.name) : '自由に書いた指示') + '</b>' +
       '<div class="mini"><button type="button" data-mv="-1" aria-label="上へ">↑</button><button type="button" data-mv="1" aria-label="下へ">↓</button><button type="button" class="x" data-del>消す</button></div></div>' +
       (it.templateId && !t ? '<div class="warn note">このテンプレートは消されています。</div>' : '') +
-      '<div class="pris">' + [1, 2, 3].map(function (p) { return '<button type="button" class="p' + p + (it.priority === p ? ' on' : '') + '" data-pri="' + p + '">' + PRI[p] + '</button>'; }).join('') + '</div>' +
       '<label>あて先（何人でも選べます）</label>' + toButtons(it.to, 'data-to') +
       placeEdHtml(it, i) +
       (t && t.steps.length ? '<label>今日やる工程（チェックしたものだけ従業員に出ます）</label>' + t.steps.map(function (s) {
@@ -1042,7 +1043,10 @@ $('instItems').addEventListener('click', function (e) {
     else { it.places.push({h: '', k: 'var', v: vn}); it.placeText = ''; }
   }
   else if (b.dataset.mv) {
-    var j = i + Number(b.dataset.mv); if (j < 0 || j >= instItems.length) return;
+    // 名前のタブでは、見えている指示どうしで入れかえる
+    var vis = instItems.map(function (x, k) { return k; }).filter(function (k) { return !instWho || whoSees(instItems[k], instWho); });
+    var vp = vis.indexOf(i) + Number(b.dataset.mv); if (vp < 0 || vp >= vis.length) return;
+    var j = vis[vp];
     var x = instItems[i]; instItems[i] = instItems[j]; instItems[j] = x;
     if (placeOpen === i) placeOpen = j; else if (placeOpen === j) placeOpen = i;
   }
@@ -1082,7 +1086,7 @@ $('instAddTpl').addEventListener('click', function () {
   var list = base.templates.filter(function (t) { return t.use; });
   var p = $('instPicker');
   if (p.style.display !== 'none') { p.style.display = 'none'; return; }
-  p.innerHTML = list.length ? list.map(function (t) { return '<button type="button" data-t="' + esc(t.id) + '"><span class="pri p' + t.priority + '">' + PRI[t.priority] + '</span><br>' + esc(t.name) + '</button>'; }).join('')
+  p.innerHTML = list.length ? list.map(function (t) { return '<button type="button" data-t="' + esc(t.id) + '">' + esc(t.name) + '</button>'; }).join('')
     : '<div class="note">テンプレートがまだありません。「テンプレート」の画面で作ってください。</div>';
   p.style.display = '';
 });
@@ -1101,7 +1105,7 @@ $('instAddFree').addEventListener('click', function () {
   var tas = document.querySelectorAll('#instItems [data-f="text"]');
   if (tas.length) tas[tas.length - 1].focus();
 });
-$('instSort').addEventListener('click', function () {
+if ($('instSort')) $('instSort').addEventListener('click', function () {
   instItems = instItems.map(function (x, i) { return {x: x, i: i}; }).sort(function (a, b) { return (a.x.priority - b.x.priority) || (a.i - b.i); }).map(function (a) { return a.x; });
   instDirty = true; renderInst();
 });
@@ -1172,8 +1176,8 @@ function renderDay() {
     if (p.report) {
       var r = p.report;
       h += '<h3 style="margin-top:14px">退勤の報告' + (r.time ? '（' + esc(r.time) + '）' : '') + '</h3>';
-      if (r.progress.length) h += '<table><tbody>' + r.progress.map(function (x) {
-        return '<tr><td><span class="pri p' + x.priority + '">' + PRI[x.priority] + '</span> ' + (x.place ? '<span class="note">' + esc(x.place) + '</span> ' : '') + esc(x.name) + (x.note ? '<br><span class="note">' + esc(x.note) + '</span>' : '') + '</td><td class="n"><b>' + esc(x.status || '未回答') + '</b></td></tr>';
+      if (r.progress.length) h += '<table><tbody>' + r.progress.map(function (x, xi) {
+        return '<tr><td><b>' + (xi + 1) + '.</b> ' + (x.place ? '<span class="note">' + esc(x.place) + '</span> ' : '') + esc(x.name) + (x.note ? '<br><span class="note">' + esc(x.note) + '</span>' : '') + '</td><td class="n"><b>' + esc(x.status || '未回答') + '</b></td></tr>';
       }).join('') + '</tbody></table>';
       if (r.checks.length) h += '<div class="times">' + r.checks.map(function (x) { return (x.done ? '✓ ' : '<span class="warn">✗ ') + esc(x.name) + (x.done ? '' : '</span>'); }).join('　') + '</div>';
       if (r.work) h += '<div class="itext" style="background:#f6f9fb;border-radius:8px;padding:8px 10px;margin-top:6px">' + esc(r.work) + '</div>';
@@ -1245,7 +1249,7 @@ var tplEdit = null;
 function scheduleText(s) { return s === '毎日' ? '毎日自動で入る' : (!s || s === 'なし') ? '自動では入らない' : '毎週' + s.split(',').join('・') + 'に自動で入る'; }
 function renderTplList() {
   $('tplList').innerHTML = base.templates.length ? base.templates.map(function (t) {
-    return '<div class="listRow"><span><span class="pri p' + t.priority + '">' + PRI[t.priority] + '</span> <span class="nm">' + esc(t.name) + '</span>' + (t.use ? '' : ' <span class="note">（使わない）</span>') +
+    return '<div class="listRow"><span><span class="nm">' + esc(t.name) + '</span>' + (t.use ? '' : ' <span class="note">（使わない）</span>') +
       '<br><span class="note">' + scheduleText(t.schedule) + (t.seasonOnly ? '（シーズン中だけ）' : '') + '・工程' + t.steps.length + 'つ' +
       (t.steps.length ? '（' + t.steps.map(function (s) { return esc(stepKey(s)); }).join('→') + '）' : '') +
       (t.steps.some(function (s) { return s.p; }) ? '・図解あり' : '') + (toList(t.to)[0] !== '全員' ? '・' + esc(toList(t.to).join('さん・')) + 'さんあて' : '') + '</span></span>' +
@@ -1273,7 +1277,6 @@ function renderTplEdit() {
   var days = sch === '曜日' ? t.schedule.split(',') : [];
   $('tplEdit').innerHTML = '<h2>' + (t.id ? 'テンプレートを直す' : '新しいテンプレート') + '</h2>' +
     '<label>作業名</label><input type="text" data-tf="name" value="' + esc(t.name) + '" placeholder="例：ランナー回し">' +
-    '<label>ふだんの優先順位</label><div class="pris">' + [1, 2, 3].map(function (p) { return '<button type="button" class="p' + p + (t.priority === p ? ' on' : '') + '" data-tpri="' + p + '">' + PRI[p] + '</button>'; }).join('') + '</div>' +
     '<label>ふだんのあて先（何人でも選べます）</label>' + toButtons(t.to, 'data-tto') +
     '<label>説明（あれば）</label><textarea data-tf="desc" placeholder="例：伸びたランナーを、ベッドの外側へ回す作業です">' + esc(t.desc) + '</textarea>' +
     '<label>工程</label><div class="note">指示書では、この中からその日にやる工程を選べます。名前は短く、やり方・ねらいは詳しく書いてください。</div>' + t.steps.map(function (s, i) {
