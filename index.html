@@ -677,7 +677,7 @@ $('meActs').addEventListener('click', function (e) {
 });
 $('meConfirm').addEventListener('click', function (e) {
   if (!e.target.closest('#confirmBtn')) return;
-  api('confirm', {name: who, pin: pin}).then(function (r) { me = r.person; done('指示を確認しました。\n今日もよろしくお願いします。'); },
+  api('confirm', {name: who, pin: pin}).then(function (r) { me = r.person; done('今日もよろしくお願いします。'); },
     function (e) { setMsg('meStatus', e.message, true); });
 });
 function done(msg) { $('doneMsg').textContent = msg; show('done'); }
