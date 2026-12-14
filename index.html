@@ -1194,8 +1194,13 @@ function renderMonth(r) {
     var h = '<div class="card"><div class="meHead"><span class="nm" style="font-size:20px">' + esc(p.name) + (p.test ? ' <span class="note">試験用</span>' : '') + (!p.active ? ' <span class="note">（退社）</span>' : '') + '</span>' +
       '<span class="sum">' + hmText(p.totalMin) + '</span></div><div class="times">出勤 ' + p.days.length + '日・休憩の合計 ' + hmText(p.breakMin) + '</div>';
     if (p.days.length) h += '<div class="wrap"><table><thead><tr><th>日付</th><th class="n">出勤</th><th class="n">退勤</th><th class="n">休憩</th><th class="n">勤務</th></tr></thead><tbody>' + p.days.map(function (d) {
-      return '<tr><td><a href="#" data-goday="' + d.date + '">' + jpDate(d.date) + '</a>' + (d.warn.length ? '<br><span class="warn">' + esc(d.warn.join('・')) + '</span>' : '') + '</td>' +
-        '<td class="n">' + esc(d.in || '―') + '</td><td class="n">' + esc(d.out || '―') + '</td><td class="n">' + d.breakMin + '分</td><td class="n"><b>' + hmShort(d.workMin) + '</b></td></tr>';
+      // 1日に2回以上出勤した日は、出勤〜退勤の組を1回ずつ並べる（あいだの時間は勤務にも休憩にも入らない）
+      var segs = d.segs && d.segs.length > 1 ? d.segs : null;
+      var inC = segs ? segs.map(function (s, k) { return (k + 1) + '回目 ' + esc(s.in || '―'); }).join('<br>') : esc(d.in || '―');
+      var outC = segs ? segs.map(function (s) { return esc(s.out || '―'); }).join('<br>') : esc(d.out || '―');
+      return '<tr><td><a href="#" data-goday="' + d.date + '">' + jpDate(d.date) + '</a>' + (d.warn.length ? '<br><span class="warn">' + esc(d.warn.join('・')) + '</span>' : '') +
+        (segs ? '<br><span class="note">' + segs.length + '回出勤（あいだの時間は勤務に入りません）</span>' : '') + '</td>' +
+        '<td class="n">' + inC + '</td><td class="n">' + outC + '</td><td class="n">' + d.breakMin + '分</td><td class="n"><b>' + hmShort(d.workMin) + '</b></td></tr>';
     }).join('') + '</tbody></table></div>';
     return h + '</div>';
   }).join('') || '<div class="card note">この期間の記録はありません。</div>';
