@@ -319,6 +319,8 @@ td.n,th.n{text-align:center;white-space:nowrap}
         <div class="row"><div><label for="instDate">日付</label><input id="instDate" type="date"></div>
           <div><label>&nbsp;</label><div class="mini" style="gap:8px"><button type="button" id="instToday">今日</button><button type="button" id="instTomorrow">明日</button></div></div></div>
         <div class="dayState" id="instState"></div>
+        <div class="tabs" id="instWho"></div>
+        <div class="note" id="instWhoNote"></div>
         <div id="instItems"></div>
         <button class="sub" type="button" id="instAddTpl">＋ テンプレートから選ぶ</button>
         <div class="picker" id="instPicker" style="display:none"></div>
@@ -908,12 +910,32 @@ function toggleTo(cur, n) {
   a = a.indexOf(n) >= 0 ? a.filter(function (x) { return x !== n; }) : a.concat([n]);
   return a.length ? a.join('、') : '全員';
 }
+// 従業員ごとのタブ。''＝すべて。名前のタブでは、その人に出る指示（その人あて＋全員あて）だけを出し、足す指示はその人あてになる
+var instWho = '';
+function whoSees(it, name) { var a = toList(it.to); return a[0] === '全員' || a.indexOf(name) >= 0; }
+function renderInstWho() {
+  var names = base.staff.filter(function (s) { return s.active; }).map(function (s) { return s.name; });
+  if (instWho && names.indexOf(instWho) < 0) instWho = '';
+  $('instWho').innerHTML = [''].concat(names).map(function (n) {
+    var cnt = n ? instItems.filter(function (it) { return whoSees(it, n); }).length : instItems.length;
+    return '<button type="button" data-who="' + esc(n) + '"' + (instWho === n ? ' class="on"' : '') + '>' + (n ? esc(n) + 'さん' : 'すべて') + '（' + cnt + '）</button>';
+  }).join('');
+  $('instWhoNote').textContent = instWho ? instWho + 'さんの画面に出る指示です。ここで足した指示は' + instWho + 'さんあてになります。「全員」あての指示を直すと、ほかの人にも変わります。' : '';
+}
+$('instWho').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-who]');
+  if (!b) return;
+  instWho = b.dataset.who; placeOpen = -1; renderInst();
+});
 function renderInst() {
+  renderInstWho();
   $('instState').className = 'dayState ' + (instSaved ? 'saved' : 'draft');
   $('instState').textContent = jpDate(instLoadedDate) + '：' + (instSaved ? '保存してあります' : 'まだ保存していません（テンプレートから自動で作った下書きです）') + (instDirty ? '　※書きかえ中' : '');
-  $('instItems').innerHTML = instItems.length ? instItems.map(function (it, i) {
+  var shown = instItems.map(function (it, i) { return {it: it, i: i}; }).filter(function (x) { return !instWho || whoSees(x.it, instWho); });
+  $('instItems').innerHTML = shown.length ? shown.map(function (x, n) {
+    var it = x.it, i = x.i;
     var t = it.templateId ? tplById(it.templateId) : null;
-    return '<div class="ed p' + it.priority + '" data-i="' + i + '"><div class="edTop"><b>' + (i + 1) + '. ' + esc(it.templateId ? (t ? t.name : it.name) : '自由に書いた指示') + '</b>' +
+    return '<div class="ed p' + it.priority + '" data-i="' + i + '"><div class="edTop"><b>' + (n + 1) + '. ' + esc(it.templateId ? (t ? t.name : it.name) : '自由に書いた指示') + '</b>' +
       '<div class="mini"><button type="button" data-mv="-1" aria-label="上へ">↑</button><button type="button" data-mv="1" aria-label="下へ">↓</button><button type="button" class="x" data-del>消す</button></div></div>' +
       (it.templateId && !t ? '<div class="warn note">このテンプレートは消されています。</div>' : '') +
       '<div class="pris">' + [1, 2, 3].map(function (p) { return '<button type="button" class="p' + p + (it.priority === p ? ' on' : '') + '" data-pri="' + p + '">' + PRI[p] + '</button>'; }).join('') + '</div>' +
@@ -927,7 +949,7 @@ function renderInst() {
       '<label>強調の一言（あれば。赤い枠で目立たせます）</label><textarea data-f="emph" placeholder="例：一か所だけきれいでも、全体がダメではいけない。全体を一通り回ることを優先">' + esc(it.emph) + '</textarea>' +
       '<label>' + (it.templateId ? 'ひとこと（あれば）' : '指示の内容') + '</label><textarea data-f="text" placeholder="' + (it.templateId ? '例：今日は0番だけでよい' : '例：2番ハウスの通路の草取り') + '">' + esc(it.text) + '</textarea>' +
       '<label>この指示で追加するチェック項目（1行に1つ。なければ空欄）</label><textarea data-f="extra" placeholder="例：ハサミを消毒した">' + esc(it.extra) + '</textarea></div>';
-  }).join('') : '<div class="note" style="margin-top:10px">まだ指示がありません。下のボタンから足してください。</div>';
+  }).join('') : '<div class="note" style="margin-top:10px">' + (instWho ? instWho + 'さんへの指示はまだありません。' : 'まだ指示がありません。') + '下のボタンから足してください。</div>';
 }
 // 場所を選ぶところ。開いている指示は1つだけ
 var placeOpen = -1;
@@ -1068,13 +1090,13 @@ $('instPicker').addEventListener('click', function (e) {
   var b = e.target.closest('[data-t]');
   if (!b) return;
   var t = tplById(b.dataset.t);
-  instItems.push({templateId: t.id, name: t.name, to: t.to || '全員', priority: t.priority, text: '', extra: '', places: [], placeText: '', cond: '', steps: t.steps.map(stepKey), emph: ''});
+  instItems.push({templateId: t.id, name: t.name, to: instWho || t.to || '全員', priority: t.priority, text: '', extra: '', places: [], placeText: '', cond: '', steps: t.steps.map(stepKey), emph: ''});
   $('instPicker').style.display = 'none';
   instDirty = true; renderInst();
   adminMsg('「' + t.name + '」を入れました。');
 });
 $('instAddFree').addEventListener('click', function () {
-  instItems.push({templateId: '', name: '', to: '全員', priority: 2, text: '', extra: '', places: [], placeText: '', cond: '', steps: [], emph: ''});
+  instItems.push({templateId: '', name: '', to: instWho || '全員', priority: 2, text: '', extra: '', places: [], placeText: '', cond: '', steps: [], emph: ''});
   instDirty = true; renderInst();
   var tas = document.querySelectorAll('#instItems [data-f="text"]');
   if (tas.length) tas[tas.length - 1].focus();
