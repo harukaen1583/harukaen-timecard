@@ -114,6 +114,9 @@ button{cursor:pointer}button:disabled{opacity:.55}
 .seg button.on[data-st="終わった"]{background:#2f7d4a;border-color:#2f7d4a;color:#fff}
 .seg button.on[data-st="途中まで"]{background:#b7791f;border-color:#b7791f;color:#fff}
 .seg button.on[data-st="できなかった"]{background:#6b7280;border-color:#6b7280;color:#fff}
+.repStep{border-top:1px solid #e6ebef;margin-top:10px;padding-top:8px}
+.repStep .rn{font-size:17px;font-weight:700}
+.repStep .seg{margin-top:5px}
 .prog input{margin-top:8px;font-size:16px;min-height:42px;padding:8px}
 .seg button.on[data-br]{background:#1f5a8a;border-color:#1f5a8a;color:#fff}
 .brkIn{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:18px;font-weight:700}
@@ -689,15 +692,18 @@ function openOut() {
   var simple = me.instOff;
   outProg = simple ? [] : me.items.map(function (it) {
     return {name: it.name || it.text.split('\n')[0], place: it.place || '', priority: it.priority, status: '', note: '',
+      rep: (it.repSteps || []).map(function (n) { return {name: n, status: ''}; }),
       steps: it.tpl ? it.tpl.steps.map(function (s) { return s.n || String(s.t || '').split('\n')[0]; }) : []};
   });
   $('outTitle').textContent = me.name + (simple ? 'さんの退勤' : 'さんの業務報告');
   $('outProgCard').style.display = outProg.length ? '' : 'none';
+  var seg = function (i, j) { return '<div class="seg" data-i="' + i + '"' + (j === undefined ? '' : ' data-j="' + j + '"') + '>' + PROGRESS.map(function (s) { return '<button type="button" data-st="' + s + '">' + s + '</button>'; }).join('') + '</div>'; };
   $('outProg').innerHTML = outProg.map(function (p, i) {
     return '<div class="prog"><div class="ihead"><span class="inum">' + (i + 1) + '</span></div>' +
       (p.place ? '<div class="ploc">場所：' + esc(p.place) + '</div>' : '') + '<div class="iname" style="font-size:18px">' + esc(p.name) + '</div>' +
-      (p.steps.length ? '<div class="ploc">→ ' + p.steps.map(esc).join('　→ ') + '</div>' : '') +
-      '<div class="seg" data-i="' + i + '">' + PROGRESS.map(function (s) { return '<button type="button" data-st="' + s + '">' + s + '</button>'; }).join('') + '</div>' +
+      (p.steps.length && !p.rep.length ? '<div class="ploc">→ ' + p.steps.map(esc).join('　→ ') + '</div>' : '') +
+      // 工程ごとに報告する作業は、工程の数だけ選ぶ
+      (p.rep.length ? p.rep.map(function (s, j) { return '<div class="repStep"><div class="rn">' + esc(s.name) + '</div>' + seg(i, j) + '</div>'; }).join('') : seg(i)) +
       (me.nameOnly ? '' : '<input type="text" data-note="' + i + '" placeholder="ひとこと（あれば）例：3番は明日やります">') + '</div>';
   }).join('');
   $('outChkCard').style.display = me.checks.length ? '' : 'none';
@@ -736,8 +742,8 @@ function outBreakMin() {
 $('outProg').addEventListener('click', function (e) {
   var b = e.target.closest('.seg button');
   if (!b) return;
-  var seg = b.parentNode;
-  outProg[Number(seg.dataset.i)].status = b.dataset.st;
+  var seg = b.parentNode, p = outProg[Number(seg.dataset.i)];
+  (seg.dataset.j === undefined ? p : p.rep[Number(seg.dataset.j)]).status = b.dataset.st;
   Array.prototype.forEach.call(seg.children, function (x) { x.classList.toggle('on', x === b); });
 });
 $('outProg').addEventListener('input', function (e) { if (e.target.dataset.note !== undefined) outProg[Number(e.target.dataset.note)].note = e.target.value; });
@@ -749,15 +755,15 @@ $('outBtn').addEventListener('click', function () {
     if (typeof brk === 'string') { setMsg('outStatus', brk, true); $('outBrkCard').scrollIntoView({behavior: 'smooth'}); return; }
   }
   var checks = me.checks.map(function (c, i) { return {name: c, done: document.querySelector('[data-c="' + i + '"]').checked}; });
-  var noProg = outProg.filter(function (p) { return !p.status; }).length;
+  var noProg = outProg.reduce(function (n, p) { return n + (p.rep.length ? p.rep : [p]).filter(function (x) { return !x.status; }).length; }, 0);
   var noChk = checks.filter(function (c) { return !c.done; }).length;
   var warn = [];
-  if (noProg) warn.push('進み具合を選んでいない指示が' + noProg + 'つあります。');
+  if (noProg) warn.push('進み具合を選んでいないところが' + noProg + 'つあります。');
   if (noChk) warn.push('チェックしていない項目が' + noChk + 'つあります。');
   var go = warn.length ? ask(warn.join('\n') + '\nこのまま退勤しますか？', 'このまま退勤する', '戻って入れる') : Promise.resolve(true);
   go.then(function (ok) {
     if (!ok) return;
-    var data = {name: who, pin: pin, progress: outProg.map(function (p) { return {name: p.name, place: p.place, priority: p.priority, status: p.status, note: p.note}; }), checks: checks, work: $('outWork').value};
+    var data = {name: who, pin: pin, progress: outProg.map(function (p) { return {name: p.name, place: p.place, priority: p.priority, status: p.status, note: p.note, steps: p.rep}; }), checks: checks, work: $('outWork').value};
     if (me.askBreak) data.breakMin = brk;
     api('clockOut', data).then(function (r) { me = r.person; done(r.message); },
       function (e) { setMsg('outStatus', e.message, true); });
@@ -1191,7 +1197,8 @@ function renderDay() {
       var r = p.report;
       h += '<h3 style="margin-top:14px">退勤の報告' + (r.time ? '（' + esc(r.time) + '）' : '') + '</h3>';
       if (r.progress.length) h += '<table><tbody>' + r.progress.map(function (x, xi) {
-        return '<tr><td><b>' + (xi + 1) + '.</b> ' + (x.place ? '<span class="note">' + esc(x.place) + '</span> ' : '') + esc(x.name) + (x.note ? '<br><span class="note">' + esc(x.note) + '</span>' : '') + '</td><td class="n"><b>' + esc(x.status || '未回答') + '</b></td></tr>';
+        return '<tr><td><b>' + (xi + 1) + '.</b> ' + (x.place ? '<span class="note">' + esc(x.place) + '</span> ' : '') + esc(x.name) + (x.note ? '<br><span class="note">' + esc(x.note) + '</span>' : '') + '</td><td class="n"><b>' + (x.steps && x.steps.length ? '' : esc(x.status || '未回答')) + '</b></td></tr>' +
+          (x.steps || []).map(function (s) { return '<tr><td style="padding-left:26px">・' + esc(s.name) + '</td><td class="n"><b>' + esc(s.status || '未回答') + '</b></td></tr>'; }).join('');
       }).join('') + '</tbody></table>';
       if (r.checks.length) h += '<div class="times">' + r.checks.map(function (x) { return (x.done ? '✓ ' : '<span class="warn">✗ ') + esc(x.name) + (x.done ? '' : '</span>'); }).join('　') + '</div>';
       if (r.work) h += '<div class="itext" style="background:#f6f9fb;border-radius:8px;padding:8px 10px;margin-top:6px">' + esc(r.work) + '</div>';
@@ -1266,7 +1273,7 @@ function renderTplList() {
     return '<div class="listRow"><span><span class="nm">' + esc(t.name) + '</span>' + (t.use ? '' : ' <span class="note">（使わない）</span>') +
       '<br><span class="note">' + scheduleText(t.schedule) + (t.seasonOnly ? '（シーズン中だけ）' : '') + '・工程' + t.steps.length + 'つ' +
       (t.steps.length ? '（' + t.steps.map(function (s) { return esc(stepKey(s)); }).join('→') + '）' : '') +
-      (t.steps.some(function (s) { return s.p; }) ? '・図解あり' : '') + (toList(t.to)[0] !== '全員' ? '・' + esc(toList(t.to).join('さん・')) + 'さんあて' : '') + '</span></span>' +
+      (t.steps.some(function (s) { return s.p; }) ? '・図解あり' : '') + (t.stepReport ? '・工程ごとに報告' : '') + (toList(t.to)[0] !== '全員' ? '・' + esc(toList(t.to).join('さん・')) + 'さんあて' : '') + '</span></span>' +
       '<button class="sub sm" type="button" data-tedit="' + esc(t.id) + '">直す</button></div>';
   }).join('') : '<div class="note">まだテンプレートがありません。</div>';
   if (tplEdit) renderTplEdit();
@@ -1303,6 +1310,7 @@ function renderTplEdit() {
         (s.p ? ' <button class="sub sm danger" type="button" data-sphoto>写真を外す</button>' : '') + '</div>';
     }).join('') +
     '<button class="sub" type="button" data-sadd>＋ 工程を追加</button>' +
+    '<label class="inl"><input type="checkbox" data-tb="stepReport"' + (t.stepReport ? ' checked' : '') + '>退勤前の業務報告で、工程ごとに進み具合を選ぶ（外すと、作業全体で1回だけ選びます）</label>' +
     '<label>注意すること（あれば）</label><textarea data-tf="caution" placeholder="例：手袋をつける">' + esc(t.caution) + '</textarea>' +
     '<label>終わったら確かめるチェック項目（1行に1つ。退勤のときに出ます）</label><textarea data-tf="checksText" placeholder="例：使った道具を片付けた">' + esc(t.checksText) + '</textarea>' +
     '<label>指示書に自動で入れる日</label><select data-tsch><option value="なし"' + (sch === 'なし' ? ' selected' : '') + '>自動では入れない</option><option value="毎日"' + (sch === '毎日' ? ' selected' : '') + '>毎日</option><option value="曜日"' + (sch === '曜日' ? ' selected' : '') + '>曜日を決める</option></select>' +
@@ -1386,7 +1394,7 @@ function saveTpl() {
   api('saveTemplate', {
     id: t.id, name: t.name, priority: t.priority, to: t.to, desc: t.desc, caution: t.caution,
     steps: steps.map(function (s) { return {n: s.n.trim(), t: s.t || '', p: s.p || ''}; }), checks: t.checksText.split('\n'),
-    schedule: t.schedule, seasonOnly: t.seasonOnly, use: t.use
+    schedule: t.schedule, seasonOnly: t.seasonOnly, use: t.use, stepReport: t.stepReport === true
   }, true).then(function (r) { tplEdit = null; $('tplEdit').style.display = 'none'; setBase(r.base); renderTplList(); adminMsg(r.message); }, adminFail);
 }
 
