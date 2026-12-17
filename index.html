@@ -121,6 +121,22 @@ button{cursor:pointer}button:disabled{opacity:.55}
 .seg button.on[data-br]{background:#1f5a8a;border-color:#1f5a8a;color:#fff}
 .brkIn{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:18px;font-weight:700}
 .brkIn input{width:140px;font-size:22px;text-align:center}
+/* 今日のいちご狩りの情報・年の残り */
+.info{background:#fff4f4;border:2px solid #e7b3b0;border-radius:12px;padding:10px 14px;margin:8px 0 12px;font-size:18px;font-weight:700;line-height:1.7}
+.info .it{display:inline-block;margin-right:18px}
+.info b{font-size:22px}
+.info .end{border-top:1px solid #efcfcd;margin-top:4px;padding-top:4px;color:#8f1d14}
+.infoEd{border:2px solid #e7b3b0;border-radius:12px;padding:10px 12px;margin-top:12px;background:#fffafa}
+.infoEd h3{margin:0;font-size:17px}
+.infoEd .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 12px}
+.infoEd input[type=time],.infoEd input[type=number]{min-height:44px;font-size:18px;padding:8px}
+.infoEd .seg{margin-top:0}
+.infoEd .seg button{padding:10px 2px}
+.infoEd .seg button.on{background:#1f5a8a;border-color:#1f5a8a;color:#fff}
+.meter{height:14px;border-radius:7px;background:#e3e9ee;overflow:hidden;margin:8px 0}
+.meter i{display:block;height:100%;background:#2f7d4a}
+.lv-near .meter i{background:#d4a017}.lv-over .meter i{background:#b42318}
+.lv-near{border-left:8px solid #d4a017}.lv-over{border-left:8px solid #b42318}
 /* 品種 */
 .vbox{border:1px solid #dde4ea;border-radius:10px;padding:8px 10px;margin-top:8px;background:#fbf7ff}
 .vrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;font-weight:700}
@@ -244,6 +260,7 @@ td.n,th.n{text-align:center;white-space:nowrap}
   </div>
   <div class="card" id="instCard">
     <h2>今日の指示</h2>
+    <div id="meInfo"></div>
     <div id="meInst"></div>
     <div id="meConfirm"></div>
   </div>
@@ -304,6 +321,7 @@ td.n,th.n{text-align:center;white-space:nowrap}
       <button type="button" data-tab="inst">指示書</button>
       <button type="button" data-tab="day">打刻と報告</button>
       <button type="button" data-tab="month">月の集計</button>
+      <button type="button" data-tab="year">年の残り</button>
       <button type="button" data-tab="tpl">テンプレート</button>
       <button type="button" data-tab="place">場所</button>
       <button type="button" data-tab="staff">従業員</button>
@@ -323,6 +341,7 @@ td.n,th.n{text-align:center;white-space:nowrap}
         <div class="warn" id="instOffNote" style="display:none;margin-bottom:8px">今は「指示書を使わない」設定です。ここで作った指示は従業員の画面に出ません（「チェック項目・設定」で「使う」に戻すと出ます）。</div>
         <div class="row"><div><label for="instDate">日付</label><input id="instDate" type="date"></div>
           <div><label>&nbsp;</label><div class="mini" style="gap:8px"><button type="button" id="instToday">今日</button><button type="button" id="instTomorrow">明日</button></div></div></div>
+        <div class="infoEd" id="instInfo" style="display:none"></div>
         <div class="dayState" id="instState"></div>
         <div class="tabs" id="instWho"></div>
         <div class="note" id="instWhoNote"></div>
@@ -355,6 +374,15 @@ td.n,th.n{text-align:center;white-space:nowrap}
         <div class="note" id="monthNote"></div>
       </div>
       <div id="monthPeople"></div>
+    </div>
+
+    <div class="atab" id="t-year" style="display:none">
+      <div class="card">
+        <h2>年の残り</h2>
+        <div class="mini" style="gap:8px;align-items:center"><button type="button" id="yearPrev" aria-label="前の年">←</button><b id="yearNow" style="font-size:20px"></b><button type="button" id="yearNext" aria-label="次の年">→</button></div>
+        <div class="note" id="yearNote"></div>
+      </div>
+      <div id="yearPeople"></div>
     </div>
 
     <div class="atab" id="t-tpl" style="display:none">
@@ -423,6 +451,15 @@ td.n,th.n{text-align:center;white-space:nowrap}
         <h2 style="margin-top:18px">指示書</h2>
         <div class="note">「使わない」にすると、打刻だけになります（出勤しても指示は出ず、退勤は休憩時間を入れるだけ）。「作業名だけ」は、出勤すると今日の作業名と場所だけが出ます（「確認しました」は押してもらう。工程・説明・チェック項目はなし）。退勤の前に、業務報告（指示ごとの進み具合と、自由に書く欄）が出ます。作った指示書・テンプレート・チェック項目は消えないので、「使う」に戻せばそのまま使えます。</div>
         <select id="instMode"></select>
+        <h2 style="margin-top:18px">直売の開始時刻</h2>
+        <div class="note">シーズン中、指示の一番上に毎日出ます。違う日だけ、その日の指示書で直してください。</div>
+        <input type="time" id="directSale">
+        <h2 style="margin-top:18px">予約の管理画面のアドレス</h2>
+        <div class="note">入れておくと、指示書の画面に「予約の管理画面を開く」ボタンが出ます。従業員の画面には出ません。パスワードは入れないでください。</div>
+        <input type="text" id="bookUrl" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://">
+        <h2 style="margin-top:18px">年収の目標</h2>
+        <div class="note">「年の残り」で、上限の何％を目標にするかです。ギリギリにならないように、上限より少なくしておきます。</div>
+        <select id="goalPct"></select>
         <button class="primary" type="button" id="setSave">チェック項目と設定を保存</button>
       </div>
     </div>
@@ -608,6 +645,7 @@ function renderMe() {
   $('meActs').innerHTML = acts[me.state] || '';
   // 指示書を使わない設定のときは、指示の欄を出さない（打刻だけ）
   $('instCard').style.display = me.state === '出勤前' || me.instOff ? 'none' : '';
+  $('meInfo').innerHTML = infoHtml(me.info);
   // 指示がないのは出し忘れのこともあるので、社長に確かめてもらう（「確認しました」も出さない）
   $('meInst').innerHTML = me.items.length ? me.items.map(instHtml).join('') : '<div class="warn">今日の指示を社長に確認してください。</div>';
   if (!me.items.length) $('meConfirm').innerHTML = '';
@@ -615,7 +653,25 @@ function renderMe() {
   else $('meConfirm').innerHTML = me.confirmed ? '<div class="done">✓ ' + esc(me.confirmed) + ' に確認しました</div>' :
     '<button class="primary" type="button" id="confirmBtn">指示を確認しました</button>';
 }
-// あて先：「全員」か、名前を「、」でつないだもの
+// 今日のいちご狩りの情報。空の項目は出さない
+function infoHtml(f) {
+  if (!f) return '';
+  var a = [];
+  if (f.noPick) a.push('<span class="it">今日のいちご狩り <b>なし</b></span>');
+  else if (f.pick) a.push('<span class="it">いちご狩り <b>' + esc(f.pick) + '〜</b></span>');
+  if (f.noSale) a.push('<span class="it">直売 <b>なし</b></span>');
+  else if (f.sale) a.push('<span class="it">直売 <b>' + esc(f.sale) + '〜</b></span>');
+  var hasCnt = f.count !== null && f.count !== undefined;
+  var c = hasCnt ? '今日の人数 <b>' + f.count + '人</b>' : '';
+  if (f.party) c += (c ? '（団体' + esc(f.party) + '）' : '団体 <b>' + esc(f.party) + '</b>');
+  var h = (a.length ? '<div>' + a.join('') + '</div>' : '') + (c ? '<div>' + c + '</div>' : '') +
+    (f.end ? '<div class="end">業務の予定終了 <b>' + esc(f.end) + '</b>（目安）</div>' : '');
+  return h ? '<div class="info">' + h + '</div>' : '';
+}
+// あて先：「全員」か、名前・グループを「、」でつないだもの
+var GROUP_TOS = ['Aグループ', 'Bグループ'];
+function isGroup(n) { return GROUP_TOS.indexOf(n) >= 0; }
+function san(n) { return n === '全員' || isGroup(n) ? n : n + 'さん'; }
 function toList(v) { var a = String(v || '').split('、').map(function (s) { return s.trim(); }).filter(String); return a.length ? a : ['全員']; }
 function toLabel(to) {
   var a = toList(to);
@@ -827,6 +883,7 @@ function switchTab(name) {
   if (name === 'inst') loadInst($('instDate').value || base.today);
   else if (name === 'day') loadDay($('dayDate').value || base.today);
   else if (name === 'month') loadMonth($('monthInput').value || defaultMonth());
+  else if (name === 'year') loadYear(yearData ? yearData.year : base.today.slice(0, 4));
   else renderTab();
 }
 function renderTab() {
@@ -870,8 +927,49 @@ function setInst(day) {
   instSaved = day.instructions.saved;
   instItems = day.instructions.items.map(editItem);
   instDirty = false; placeOpen = -1;
+  setInfo(day.info);
   renderInst();
 }
+// ---- その日のいちご狩りの情報（指示書の日付の下） ----
+var dayInfo = null, infoEd = null;
+function padT(t) { return t ? ('0' + t).slice(-5) : ''; }
+function setInfo(f) {
+  dayInfo = f && f.season ? f : null;
+  infoEd = dayInfo ? {
+    noPick: f.noPick, pick: padT(f.pick || f.pickAuto), noSale: f.noSale, sale: padT(f.sale || f.saleDefault),
+    count: f.count !== null ? String(f.count) : f.countAuto !== null ? String(f.countAuto) : '', party: f.party,
+    // まだ保存していない日は、前の日の予定終了を入れておく
+    end: padT(f.end || (f.saved ? '' : f.endPrev))
+  } : null;
+  renderInfo();
+}
+function renderInfo() {
+  var box = $('instInfo'), f = dayInfo, v = infoEd;
+  box.style.display = f ? '' : 'none';
+  if (!f) { box.innerHTML = ''; return; }
+  var pickNote = f.pickAuto ? 'HPの予約ページでは ' + f.pickAuto + ' から' : f.readError ? '予約ページを読めませんでした。手で入れてください。' :
+    f.readAt ? '予約ページに時間帯がありませんでした。いちご狩りがある日は手で入れてください。' : '';
+  var url = base.settings.bookUrl || '';
+  box.innerHTML = '<div class="edTop"><h3>この日のいちご狩りの情報</h3>' +
+    (/^https?:\/\//.test(url) ? '<a class="photoBtn" style="margin:0;text-decoration:none" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">予約の管理画面を開く</a>' : '') + '</div>' +
+    '<div class="g"><div><label>いちご狩りの開始</label><input type="time" data-nf="pick" value="' + esc(v.pick) + '"' + (v.noPick ? ' disabled' : '') + '>' +
+      '<label class="inl"><input type="checkbox" data-nb="noPick"' + (v.noPick ? ' checked' : '') + '>この日はなし</label></div>' +
+    '<div><label>直売の開始</label><input type="time" data-nf="sale" value="' + esc(v.sale) + '"' + (v.noSale ? ' disabled' : '') + '>' +
+      '<label class="inl"><input type="checkbox" data-nb="noSale"' + (v.noSale ? ' checked' : '') + '>この日はなし</label></div>' +
+    '<div><label>いちご狩りの人数</label><input type="number" inputmode="numeric" min="0" max="3000" data-nf="count" value="' + esc(v.count) + '" placeholder="例：45"' + (v.noPick ? ' disabled' : '') + '></div>' +
+    '<div><label>団体</label><div class="seg" style="grid-template-columns:1fr 1fr"><button type="button" data-np="あり"' + (v.party === 'あり' ? ' class="on"' : '') + '>あり</button><button type="button" data-np="なし"' + (v.party === 'なし' ? ' class="on"' : '') + '>なし</button></div></div>' +
+    '<div><label>業務の予定終了</label><input type="time" data-nf="end" value="' + esc(v.end) + '"></div></div>' +
+    (pickNote ? '<div class="note' + (f.pickAuto ? '' : ' warn') + '">' + esc(pickNote) + '</div>' : '') +
+    (!f.saved && f.endPrev && !f.end ? '<div class="note">予定終了には、前に入れた時刻（' + esc(f.endPrev) + '）を入れてあります。</div>' : '') +
+    '<div class="note">下の「この日の指示書を保存」を押すと決まります。空の項目は従業員の画面に出ません。</div>';
+}
+$('instInfo').addEventListener('input', function (e) { var k = e.target.dataset.nf; if (k) { infoEd[k] = e.target.value; markInstDirty(); } });
+$('instInfo').addEventListener('change', function (e) { var k = e.target.dataset.nb; if (k) { infoEd[k] = e.target.checked; markInstDirty(); renderInfo(); } });
+$('instInfo').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-np]');
+  if (!b) return;
+  infoEd.party = infoEd.party === b.dataset.np ? '' : b.dataset.np; markInstDirty(); renderInfo();
+});
 // 保存してある指示 → 書きかえ用の形。工程が空のときは「すべて」
 function editItem(i) {
   var t = i.templateId ? tplById(i.templateId) : null;
@@ -914,9 +1012,9 @@ function partLabel(p) { return placeText([p]).replace(/^\S+ /, ''); }
 function toButtons(sel, attr) {
   var cur = toList(sel);
   var names = base.staff.filter(function (s) { return s.active || cur.indexOf(s.name) >= 0; }).map(function (s) { return s.name; });
-  cur.forEach(function (n) { if (n !== '全員' && names.indexOf(n) < 0) names.push(n); });
-  return '<div class="hbtns">' + ['全員'].concat(names).map(function (n) {
-    return '<button type="button" ' + attr + '="' + esc(n) + '"' + (cur.indexOf(n) >= 0 ? ' class="on"' : '') + '>' + esc(n === '全員' ? '全員' : n + 'さん') + '</button>';
+  cur.forEach(function (n) { if (n !== '全員' && !isGroup(n) && names.indexOf(n) < 0) names.push(n); });
+  return '<div class="hbtns">' + ['全員'].concat(GROUP_TOS, names).map(function (n) {
+    return '<button type="button" ' + attr + '="' + esc(n) + '"' + (cur.indexOf(n) >= 0 ? ' class="on"' : '') + '>' + esc(san(n)) + '</button>';
   }).join('') + '</div>';
 }
 // あて先のボタンを押したとき。名前を押すと「全員」は外れ、だれもいなくなると「全員」に戻る
@@ -928,15 +1026,24 @@ function toggleTo(cur, n) {
 }
 // 従業員ごとのタブ。''＝すべて。名前のタブでは、その人に出る指示（その人あて＋全員あて）だけを出し、足す指示はその人あてになる
 var instWho = '';
-function whoSees(it, name) { var a = toList(it.to); return a[0] === '全員' || a.indexOf(name) >= 0; }
+// グループのタブでは、全員あてとそのグループあて。名前のタブでは、その人のグループあても入る
+function whoSees(it, name) {
+  var a = toList(it.to);
+  if (a[0] === '全員' || a.indexOf(name) >= 0) return true;
+  var s = base.staff.filter(function (x) { return x.name === name; })[0];
+  return !!(s && s.group && a.indexOf(s.group + 'グループ') >= 0);
+}
+function groupNames(g) { return base.staff.filter(function (s) { return s.active && s.group + 'グループ' === g; }).map(function (s) { return s.call || s.name; }); }
 function renderInstWho() {
-  var names = base.staff.filter(function (s) { return s.active; }).map(function (s) { return s.name; });
+  var names = GROUP_TOS.concat(base.staff.filter(function (s) { return s.active; }).map(function (s) { return s.name; }));
   if (instWho && names.indexOf(instWho) < 0) instWho = '';
   $('instWho').innerHTML = [''].concat(names).map(function (n) {
     var cnt = n ? instItems.filter(function (it) { return whoSees(it, n); }).length : instItems.length;
-    return '<button type="button" data-who="' + esc(n) + '"' + (instWho === n ? ' class="on"' : '') + '>' + (n ? esc(n) + 'さん' : 'すべて') + '（' + cnt + '）</button>';
+    return '<button type="button" data-who="' + esc(n) + '"' + (instWho === n ? ' class="on"' : '') + '>' + (n ? esc(san(n)) : 'すべて') + '（' + cnt + '）</button>';
   }).join('');
-  $('instWhoNote').textContent = instWho ? instWho + 'さんの画面に出る指示です。ここで足した指示は' + instWho + 'さんあてになります。「全員」あての指示を直すと、ほかの人にも変わります。' : '';
+  $('instWhoNote').textContent = !instWho ? '' : isGroup(instWho) ?
+    instWho + '（' + (groupNames(instWho).join('・') || 'まだだれもいません') + '）あてと全員あての指示です。ここで足した指示は' + instWho + 'あてになります。グループ分けは「従業員」で変えられます。' :
+    instWho + 'さんの画面に出る指示です。ここで足した指示は' + instWho + 'さんあてになります。「全員」やグループあての指示を直すと、ほかの人にも変わります。';
 }
 $('instWho').addEventListener('click', function (e) {
   var b = e.target.closest('[data-who]');
@@ -1146,7 +1253,7 @@ $('instSave').addEventListener('click', function () {
     if (t && t.steps.length && !it.steps.length) { instMsg((i + 1) + '番目の指示（' + t.name + '）の工程を1つ以上選んでください。', true); return; }
   }
   instMsg('保存しています…');
-  api('saveInstructions', {date: instLoadedDate, items: instItems}, true).then(function (r) {
+  api('saveInstructions', {date: instLoadedDate, items: instItems, info: infoEd || undefined}, true).then(function (r) {
     setInst(r.day);
     instMsg('✓ ' + jpDate(r.day.date) + 'の指示書を保存しました（' + instItems.length + '件）。この日に出勤した人の画面に出ます。');
   }, function (e) { instMsg('保存できませんでした：' + e.message, true); });
@@ -1174,6 +1281,9 @@ function renderDay() {
     var h = '<div class="card"><div class="meHead"><span class="nm" style="font-size:20px">' + esc(p.name) + '</span><span class="chip s-' + esc(c.state) + '">' + esc(c.state) + '</span></div>';
     h += '<div class="times">' + (c.in ? '勤務 <b>' + hmText(c.workMin) + '</b>（休憩 ' + c.breakMin + '分）' : '打刻なし') + (p.confirmed ? '　指示の確認 ' + esc(p.confirmed) : '') + '</div>';
     if (c.warn.length) h += '<div class="warn">⚠ ' + esc(c.warn.join('・')) + '</div>';
+    // 業務の予定終了（目安）より遅かったとき
+    var pe = dayData.info && dayData.info.season ? dayData.info.end : '', over = pe && c.out && c.state === '退勤済み' ? toMin(c.out) - toMin(pe) : 0;
+    if (over > 0) h += '<div class="warn">予定終了 ' + esc(pe) + ' より ' + (over >= 60 ? hmText(over) : over + '分') + '長い</div>';
     h += p.punches.map(function (x) {
       var fx = x.fix === '修正' ? '修正（もとは ' + esc(x.before) + '）' : x.fix === '追加' ? 'あとから追加' : x.fix === '取り消し' ? '取り消し' : '';
       var hasBrk = x.brk !== null && x.brk !== undefined && x.brk !== '';
@@ -1265,6 +1375,60 @@ $('monthPeople').addEventListener('click', function (e) {
   if (a) { e.preventDefault(); $('dayDate').value = a.dataset.goday; switchTab('day'); }
 });
 
+// ---- 年の残り（年収の上限までの目安） ----
+var yearData = null, yearOpen = '';
+function toMin(t) { var a = String(t).split(':'); return Number(a[0]) * 60 + Number(a[1]); }
+function yen(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ',') + '円'; }
+function loadYear(y) { return api('adminYear', {year: y}, true).then(function (r) { yearData = r; renderYear(); }, adminFail); }
+$('yearPrev').addEventListener('click', function () { if (yearData) loadYear(String(Number(yearData.year) - 1)); });
+$('yearNext').addEventListener('click', function () { if (yearData) loadYear(String(Number(yearData.year) + 1)); });
+function tenDays(s) { var d = Number(s.slice(8)); return Number(s.slice(5, 7)) + '月' + (d <= 10 ? '上旬' : d <= 20 ? '中旬' : '下旬'); }
+function renderYear() {
+  var r = yearData, thisYear = r.year === r.today.slice(0, 4);
+  $('yearNow').textContent = r.year + '年';
+  $('yearNote').textContent = '1月1日〜12月31日に働いた分です（勤務時間×時給。残業・深夜の割り増しは入りません）。目標は上限の' + r.pct + '％です。使いすぎを防ぐ目安で、給料の計算ではありません。';
+  $('yearPeople').innerHTML = r.people.map(function (p) {
+    var h = '<div class="card' + (p.level === 'near' || p.level === 'over' ? ' lv-' + p.level : '') + '" data-yn="' + esc(p.name) + '"><div class="meHead"><span class="nm" style="font-size:20px">' + esc(p.name) + (p.test ? ' <span class="note">試験用</span>' : '') + '</span>' +
+      '<span class="sum">' + (p.rest === null ? '' : p.rest >= 0 ? '残り ' + yen(p.rest) : '<span class="warn">目標を ' + yen(-p.rest) + ' 超えています</span>') + '</span></div>';
+    h += '<div class="times">' + (thisYear ? '今年 ' : '') + '<b>' + yen(p.total) + '</b>（' + hmText(p.min) + (p.extra ? '・ほかに足した金額 ' + yen(p.extra) : '') + '）' +
+      (p.goal !== null ? '<br>目標 ' + yen(p.goal) + '（上限 ' + yen(p.limit) + '）' : '') + '</div>';
+    if (p.goal) h += '<div class="meter"><i style="width:' + Math.min(100, Math.round(p.total / p.goal * 100)) + '%"></i></div>';
+    if (p.goal === null) h += '<div class="warn">年収の上限が入っていません。「従業員」で入れてください。</div>';
+    if (p.wage === null) h += '<div class="warn">時給が入っていません。下の「時給・ほかの金額」で入れてください。</div>';
+    else if (p.restMin !== null && p.rest > 0) h += '<div>あと <b>' + hmText(p.restMin) + '</b> 働けます</div>';
+    if (thisYear && p.rest > 0 && p.wage !== null) {
+      if (p.days && p.days < 30) h += '<div class="note">いつ届くかは、記録が30日分たまると出ます（今 ' + p.days + '日分）。</div>';
+      else if (p.reach) h += '<div class="warn">このペースだと ' + tenDays(p.reach) + ' に目標に届きます</div>';
+      else if (p.yearEnd !== null) h += '<div class="note">このペースなら、年末で ' + yen(p.yearEnd) + ' くらいです（目標に届きません）。</div>';
+    }
+    if (p.noWageMin && p.wage !== null) h += '<div class="warn">時給が決まっていない日の ' + hmText(p.noWageMin) + ' は、金額に入っていません。</div>';
+    if (p.warnDays) h += '<div class="warn">打刻がおかしい日が' + p.warnDays + '日あり、正しく数えられていません。「今日の様子」か「打刻と報告」で直してください。</div>';
+    if (yearOpen !== p.name) return h + '<button class="sub sm" type="button" data-yo>時給・ほかの金額</button></div>';
+    h += '<div class="inline"><b>時給</b>' + (p.wages.length ? p.wages.map(function (w) {
+      return '<div class="pl"><span>' + jpFull(w.from) + 'から　<b>' + yen(w.wage) + '</b></span><button class="sub sm danger" type="button" data-ywd="' + esc(w.from) + '">消す</button></div>';
+    }).join('') : '<div class="note">まだ入っていません。</div>') +
+      '<div class="row" style="grid-template-columns:1fr 1fr"><div><label>いつから</label><input type="date" id="ywFrom" value="' + (p.wages.length ? r.today : r.year + '-01-01') + '"></div><div><label>時給（円）</label><input type="number" inputmode="numeric" id="ywWage"></div></div>' +
+      '<button class="sub" type="button" data-yws>時給を保存</button><div class="note">時給が変わったら、変わった日から新しく足してください。前の分は前の時給のまま計算します。</div></div>';
+    h += '<div class="inline"><b>' + esc(r.year) + '年の、ほかに足す金額</b>' + p.extras.map(function (x) {
+      return '<div class="pl"><span><b>' + yen(x.amount) + '</b>　' + esc(x.memo) + '</span><button class="sub sm danger" type="button" data-yed="' + esc(x.id) + '">消す</button></div>';
+    }).join('') + '<div class="row" style="grid-template-columns:1fr 1fr"><div><label>金額（円）</label><input type="number" inputmode="numeric" id="yeAmt"></div><div><label>何の分か</label><input type="text" id="yeMemo" maxlength="100" placeholder="例：交通費"></div></div>' +
+      '<button class="sub" type="button" data-yes>金額を足す</button><div class="note">交通費・賞与や、アプリを使う前に払った分などです。</div></div>';
+    return h + '<button class="sub sm" type="button" data-yo>閉じる</button></div>';
+  }).join('') || '<div class="card note">従業員が登録されていません。</div>';
+}
+function jpFull(s) { return Number(s.slice(0, 4)) + '年' + md(s); }
+$('yearPeople').addEventListener('click', function (e) {
+  var b = e.target.closest('button');
+  if (!b) return;
+  var n = b.closest('[data-yn]').dataset.yn, y = yearData.year;
+  var ok = function (r) { yearData = r.data; renderYear(); adminMsg(r.message); };
+  if (b.dataset.yo !== undefined) { yearOpen = yearOpen === n ? '' : n; renderYear(); }
+  else if (b.dataset.yws !== undefined) api('saveWage', {name: n, from: $('ywFrom').value, wage: $('ywWage').value, year: y}, true).then(ok, adminFail);
+  else if (b.dataset.yes !== undefined) api('saveExtra', {name: n, amount: $('yeAmt').value, memo: $('yeMemo').value, year: y}, true).then(ok, adminFail);
+  else if (b.dataset.ywd !== undefined) ask(jpFull(b.dataset.ywd) + 'からの時給を消しますか？', '消す').then(function (go) { if (go) api('deleteWage', {name: n, from: b.dataset.ywd, year: y}, true).then(ok, adminFail); });
+  else if (b.dataset.yed !== undefined) ask('この金額を消しますか？', '消す').then(function (go) { if (go) api('deleteExtra', {id: b.dataset.yed, year: y}, true).then(ok, adminFail); });
+});
+
 // ---- テンプレート ----
 var tplEdit = null;
 function scheduleText(s) { return s === '毎日' ? '毎日自動で入る' : (!s || s === 'なし') ? '自動では入らない' : '毎週' + s.split(',').join('・') + 'に自動で入る'; }
@@ -1273,7 +1437,7 @@ function renderTplList() {
     return '<div class="listRow"><span><span class="nm">' + esc(t.name) + '</span>' + (t.use ? '' : ' <span class="note">（使わない）</span>') +
       '<br><span class="note">' + scheduleText(t.schedule) + (t.seasonOnly ? '（シーズン中だけ）' : '') + '・工程' + t.steps.length + 'つ' +
       (t.steps.length ? '（' + t.steps.map(function (s) { return esc(stepKey(s)); }).join('→') + '）' : '') +
-      (t.steps.some(function (s) { return s.p; }) ? '・図解あり' : '') + (t.stepReport ? '・工程ごとに報告' : '') + (toList(t.to)[0] !== '全員' ? '・' + esc(toList(t.to).join('さん・')) + 'さんあて' : '') + '</span></span>' +
+      (t.steps.some(function (s) { return s.p; }) ? '・図解あり' : '') + (t.stepReport ? '・工程ごとに報告' : '') + (toList(t.to)[0] !== '全員' ? '・' + esc(toList(t.to).map(san).join('・')) + 'あて' : '') + '</span></span>' +
       '<button class="sub sm" type="button" data-tedit="' + esc(t.id) + '">直す</button></div>';
   }).join('') : '<div class="note">まだテンプレートがありません。</div>';
   if (tplEdit) renderTplEdit();
@@ -1403,15 +1567,15 @@ var staffEdit = null;
 function renderStaffList() {
   $('staffList').innerHTML = base.staff.length ? base.staff.map(function (s, i) {
     return '<div class="listRow"><span><span class="nm">' + esc(s.name) + '</span>' + (s.test ? ' <span class="chip s-休憩中">試験用</span>' : '') +
-      (s.active ? '' : ' <span class="chip s-出勤前">退社</span>') + '<br><span class="note">暗証番号 ' + esc(s.pin || '未設定') +
+      (s.active ? '' : ' <span class="chip s-出勤前">退社</span>') + (s.group ? ' <span class="chip s-勤務中">' + esc(s.group) + 'グループ</span>' : '') + '<br><span class="note">暗証番号 ' + esc(s.pin || '未設定') +
       (s.joined ? '・入社 ' + esc(s.joined) : '') + (s.left ? '・退社 ' + esc(s.left) : '') + '</span></span>' +
       '<button class="sub sm" type="button" data-sedit="' + i + '">直す</button></div>';
   }).join('') : '<div class="note">まだ登録されていません。</div>';
   if (staffEdit) renderStaffEdit();
 }
 function openStaff(s) {
-  staffEdit = s ? {orig: s.name, name: s.name, call: s.call || '', pin: s.pin, active: s.active, test: s.test, joined: s.joined, left: s.left, order: s.order === null ? '' : s.order}
-    : {orig: '', name: '', call: '', pin: '', active: true, test: false, joined: base.today, left: '', order: ''};
+  staffEdit = s ? {orig: s.name, name: s.name, call: s.call || '', pin: s.pin, active: s.active, test: s.test, joined: s.joined, left: s.left, order: s.order === null ? '' : s.order, group: s.group || '', limit: s.limit || ''}
+    : {orig: '', name: '', call: '', pin: '', active: true, test: false, joined: base.today, left: '', order: '', group: '', limit: ''};
   renderStaffEdit();
   $('staffEdit').style.display = '';
   $('staffEdit').scrollIntoView({behavior: 'smooth'});
@@ -1425,6 +1589,8 @@ function renderStaffEdit() {
     (s.orig ? '<div class="note">名前は変えられません（過去の記録と合わなくなるため）。</div>' : '<div class="note">名前の一覧に出る名前です。あとから変えられないので、決めてから入れてください。</div>') +
     '<label>呼び名（下の名前）</label><input type="text" id="seCall" maxlength="20" value="' + esc(s.call) + '" placeholder="例：夕子">' +
     '<div class="note">指示書で「夕子へ」のように出ます。空なら名前のまま出ます。</div>' +
+    '<label>グループ</label><select id="seGroup">' + opts([['', 'なし'], ['A', 'Aグループ'], ['B', 'Bグループ']], s.group) + '</select>' +
+    '<label>年収の上限（円。なければ空欄）</label><input type="number" inputmode="numeric" id="seLimit" value="' + esc(s.limit) + '" placeholder="例：1300000">' +
     '<label>暗証番号（4桁の数字）</label><input type="text" id="sePin" inputmode="numeric" maxlength="4" value="' + esc(s.pin) + '" placeholder="例：0518">' +
     '<div class="row"><div><label>入社日</label><input type="date" id="seJoined" value="' + esc(s.joined) + '"></div><div><label>退社日</label><input type="date" id="seLeft" value="' + esc(s.left) + '"></div></div>' +
     '<label>並び順（小さい数ほど上。空欄なら最後）</label><input type="number" id="seOrder" value="' + esc(s.order) + '">' +
@@ -1444,7 +1610,7 @@ $('staffEdit').addEventListener('click', function (e) {
     go.then(function (ok) {
       if (!ok) return;
       api('saveStaff', {orig: staffEdit.orig, name: $('seName').value.trim(), call: $('seCall').value.trim(), pin: pinV, joined: $('seJoined').value, left: left,
-        order: $('seOrder').value, active: active, test: $('seTest').checked}, true)
+        group: $('seGroup').value, limit: $('seLimit').value.trim(), order: $('seOrder').value, active: active, test: $('seTest').checked}, true)
         .then(function (r) { staffEdit = null; $('staffEdit').style.display = 'none'; setBase(r.base); renderStaffList(); adminMsg(r.message); }, adminFail);
     });
   } else if (id === 'seDel') {
@@ -1478,6 +1644,11 @@ function renderSettings() {
   $('closing').innerHTML = opts(cl, s.closing);
   $('breakMode').innerHTML = opts((base.breakModes.length ? base.breakModes : ['退勤のときに入れる', '休憩のたびに打刻する']).map(function (m) { return [m, m]; }), s.breakMode || '退勤のときに入れる');
   $('instMode').innerHTML = opts(base.instModes.map(function (m) { return [m, m]; }), s.instMode || '使う');
+  $('directSale').value = padT(s.directSale || '9:30');
+  $('bookUrl').value = s.bookUrl || '';
+  var pcs = [100, 95, 90, 85, 80, 75, 70];
+  if (s.goalPct && pcs.indexOf(s.goalPct) < 0) pcs.push(s.goalPct);
+  $('goalPct').innerHTML = opts(pcs.map(function (n) { return [String(n), '上限の' + n + '％']; }), String(s.goalPct || 90));
 }
 function renderCk() {
   $('ckList').innerHTML = ckItems.map(function (c, i) {
@@ -1504,7 +1675,8 @@ $('ckList').addEventListener('click', function (e) {
 });
 $('ckAdd').addEventListener('click', function () { ckItems.push({name: '', when: '毎日', use: true}); renderCk(); var ins = document.querySelectorAll('#ckList input[type=text]'); ins[ins.length - 1].focus(); });
 $('setSave').addEventListener('click', function () {
-  api('saveChecks', {items: ckItems, seasonStart: $('ssM').value + '-' + $('ssD').value, seasonEnd: $('seM').value + '-' + $('seD').value, closing: $('closing').value, breakMode: $('breakMode').value, instMode: $('instMode').value}, true)
+  api('saveChecks', {items: ckItems, seasonStart: $('ssM').value + '-' + $('ssD').value, seasonEnd: $('seM').value + '-' + $('seD').value, closing: $('closing').value, breakMode: $('breakMode').value, instMode: $('instMode').value,
+    directSale: $('directSale').value, bookUrl: $('bookUrl').value.trim(), goalPct: $('goalPct').value}, true)
     .then(function (r) { setBase(r.base); renderSettings(); adminMsg(r.message); }, adminFail);
 });
 
