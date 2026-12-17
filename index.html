@@ -268,7 +268,7 @@ td.n,th.n{text-align:center;white-space:nowrap}
     <div id="outChk"></div>
   </div>
   <div class="card">
-    <div id="outWorkBox"><h2>今日の作業内容</h2>
+    <div id="outWorkBox"><h2>ほかにした作業・気づいたこと（あれば）</h2>
     <textarea id="outWork" placeholder="例：0番ハウスのランナー取り、3番の見回り（気になる株なし）"></textarea></div>
     <button class="primary" id="outBtn" type="button">退勤する</button>
     <button class="sub" id="outBack" type="button">まだ退勤しない（戻る）</button>
@@ -418,7 +418,7 @@ td.n,th.n{text-align:center;white-space:nowrap}
         <div class="note">「退勤のときに入れる」は、退勤の報告で今日の休憩時間（なし・15分・手入力）を入れます。「休憩のたびに打刻する」は、前のやり方（休憩開始・休憩終了のボタン）です。切りかえても、これまでの記録の計算は変わりません。</div>
         <select id="breakMode"></select>
         <h2 style="margin-top:18px">指示書</h2>
-        <div class="note">「使わない」にすると、打刻だけになります（出勤しても指示は出ず、退勤は休憩時間を入れるだけ）。「作業名だけ」は、出勤すると今日の作業名・場所・優先順位だけが出ます（「確認しました」は押してもらう。工程・説明・チェック項目・退勤の報告はなし）。作った指示書・テンプレート・チェック項目は消えないので、「使う」に戻せばそのまま使えます。</div>
+        <div class="note">「使わない」にすると、打刻だけになります（出勤しても指示は出ず、退勤は休憩時間を入れるだけ）。「作業名だけ」は、出勤すると今日の作業名と場所だけが出ます（「確認しました」は押してもらう。工程・説明・チェック項目はなし）。退勤の前に、業務報告（指示ごとの進み具合と、自由に書く欄）が出ます。作った指示書・テンプレート・チェック項目は消えないので、「使う」に戻せばそのまま使えます。</div>
         <select id="instMode"></select>
         <button class="primary" type="button" id="setSave">チェック項目と設定を保存</button>
       </div>
@@ -621,7 +621,7 @@ function toLabel(to) {
   var calls = (me && me.calls) || {};
   var mine = a.filter(function (n) { return me && n === me.name; });
   var list = mine.concat(a.filter(function (n) { return !me || n !== me.name; }));
-  return list.map(function (n) { return (calls[n] || n) + 'さん'; }).join('と') + 'へ';
+  return list.map(function (n) { return calls[n] || n; }).join('と') + 'へ';
 }
 function instHtml(it, i) {
   var html = '<div class="inst"><div class="ihead"><span class="inum">' + (i + 1) + '</span>' +
@@ -685,27 +685,27 @@ function done(msg) { $('doneMsg').textContent = msg; show('done'); }
 // ---- 退勤の報告 ----
 var outProg = [];
 function openOut() {
-  // 指示書を使わない・作業名だけのときは、退勤は休憩時間だけ
-  var simple = me.instOff || me.nameOnly;
+  // 指示書を使わないときは休憩時間だけ。作業名だけのときは、進み具合と自由記入1つ（チェック項目・指示ごとのひとことはなし）
+  var simple = me.instOff;
   outProg = simple ? [] : me.items.map(function (it) {
     return {name: it.name || it.text.split('\n')[0], place: it.place || '', priority: it.priority, status: '', note: '',
       steps: it.tpl ? it.tpl.steps.map(function (s) { return s.n || String(s.t || '').split('\n')[0]; }) : []};
   });
-  $('outTitle').textContent = me.name + (simple ? 'さんの退勤' : 'さんの退勤の報告');
+  $('outTitle').textContent = me.name + (simple ? 'さんの退勤' : 'さんの業務報告');
   $('outProgCard').style.display = outProg.length ? '' : 'none';
   $('outProg').innerHTML = outProg.map(function (p, i) {
     return '<div class="prog"><div class="ihead"><span class="inum">' + (i + 1) + '</span></div>' +
       (p.place ? '<div class="ploc">場所：' + esc(p.place) + '</div>' : '') + '<div class="iname" style="font-size:18px">' + esc(p.name) + '</div>' +
       (p.steps.length ? '<div class="ploc">→ ' + p.steps.map(esc).join('　→ ') + '</div>' : '') +
       '<div class="seg" data-i="' + i + '">' + PROGRESS.map(function (s) { return '<button type="button" data-st="' + s + '">' + s + '</button>'; }).join('') + '</div>' +
-      '<input type="text" data-note="' + i + '" placeholder="ひとこと（あれば）例：3番は明日やります"></div>';
+      (me.nameOnly ? '' : '<input type="text" data-note="' + i + '" placeholder="ひとこと（あれば）例：3番は明日やります">') + '</div>';
   }).join('');
   $('outChkCard').style.display = me.checks.length ? '' : 'none';
   $('outChk').innerHTML = me.checks.map(function (c, i) { return '<label class="chk"><input type="checkbox" data-c="' + i + '">' + esc(c) + '</label>'; }).join('');
   $('outWork').value = '';
   // 指示書を使わないときは、作業内容の欄も出さない（休憩時間だけ）
   $('outWorkBox').style.display = simple ? 'none' : '';
-  $('outNote').textContent = simple ? (me.askBreak ? '今日の休憩時間を選んでから退勤します。' : '「退勤する」を押してください。') : '今日の作業を報告してから退勤します。';
+  $('outNote').textContent = simple ? (me.askBreak ? '今日の休憩時間を選んでから退勤します。' : '「退勤する」を押してください。') : '今日の仕事を報告してから退勤します。';
   // 休憩時間（退勤のときに入れる形で、今日は休憩を打刻していないとき）
   outBrk = null;
   $('outBrkCard').style.display = me.askBreak ? '' : 'none';
@@ -816,7 +816,7 @@ function switchTab(name) {
   document.querySelectorAll('.atab').forEach(function (t) { t.style.display = t.id === 't-' + name ? '' : 'none'; });
   var im = base.settings.instMode;
   $('instOffNote').style.display = im === '使わない' || im === '作業名だけ' ? '' : 'none';
-  $('instOffNote').textContent = im === '作業名だけ' ? '今は「作業名だけ」の設定です。従業員の画面には、作業名・場所・優先順位だけが出ます（工程・説明・チェック項目は出ません）。' :
+  $('instOffNote').textContent = im === '作業名だけ' ? '今は「作業名だけ」の設定です。従業員の画面には、作業名と場所だけが出ます（工程・説明・チェック項目は出ません）。' :
     '今は「指示書を使わない」設定です。ここで作った指示は従業員の画面に出ません（「チェック項目・設定」で「使う」に戻すと出ます）。';
   if (name === 'inst') loadInst($('instDate').value || base.today);
   else if (name === 'day') loadDay($('dayDate').value || base.today);
@@ -958,7 +958,7 @@ function renderInst() {
       '<label>強調の一言（あれば。赤い枠で目立たせます）</label><textarea data-f="emph" placeholder="例：一か所だけきれいでも、全体がダメではいけない。全体を一通り回ることを優先">' + esc(it.emph) + '</textarea>' +
       '<label>' + (it.templateId ? 'ひとこと（あれば）' : '指示の内容') + '</label><textarea data-f="text" placeholder="' + (it.templateId ? '例：今日は0番だけでよい' : '例：2番ハウスの通路の草取り') + '">' + esc(it.text) + '</textarea>' +
       '<label>この指示で追加するチェック項目（1行に1つ。なければ空欄）</label><textarea data-f="extra" placeholder="例：ハサミを消毒した">' + esc(it.extra) + '</textarea></div>';
-  }).join('') : '<div class="note" style="margin-top:10px">' + (instWho ? instWho + 'さんへの指示はまだありません。' : 'まだ指示がありません。') + '下のボタンから足してください。</div>';
+  }).join('') : '<div class="note" style="margin-top:10px">' + (instWho ? instWho + 'への指示はまだありません。' : 'まだ指示がありません。') + '下のボタンから足してください。</div>';
 }
 // 場所を選ぶところ。開いている指示は1つだけ
 var placeOpen = -1;
@@ -1416,7 +1416,7 @@ function renderStaffEdit() {
     '<label>名前</label><input type="text" id="seName" value="' + esc(s.name) + '"' + (s.orig ? ' readonly' : '') + ' placeholder="例：山田">' +
     (s.orig ? '<div class="note">名前は変えられません（過去の記録と合わなくなるため）。</div>' : '<div class="note">名前の一覧に出る名前です。あとから変えられないので、決めてから入れてください。</div>') +
     '<label>呼び名（下の名前）</label><input type="text" id="seCall" maxlength="20" value="' + esc(s.call) + '" placeholder="例：夕子">' +
-    '<div class="note">指示書で「夕子さんへ」のように出ます。空なら名前のまま出ます。</div>' +
+    '<div class="note">指示書で「夕子へ」のように出ます。空なら名前のまま出ます。</div>' +
     '<label>暗証番号（4桁の数字）</label><input type="text" id="sePin" inputmode="numeric" maxlength="4" value="' + esc(s.pin) + '" placeholder="例：0518">' +
     '<div class="row"><div><label>入社日</label><input type="date" id="seJoined" value="' + esc(s.joined) + '"></div><div><label>退社日</label><input type="date" id="seLeft" value="' + esc(s.left) + '"></div></div>' +
     '<label>並び順（小さい数ほど上。空欄なら最後）</label><input type="number" id="seOrder" value="' + esc(s.order) + '">' +
