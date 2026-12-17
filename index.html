@@ -308,9 +308,10 @@ td.n,th.n{text-align:center;white-space:nowrap}
 <div class="screen" id="s-admin">
   <div class="card" id="adminKeyCard">
     <h2>管理者画面</h2>
-    <div class="note">管理者用の合言葉を入れてください。この端末には覚えさせません。</div>
+    <div class="note" id="adminKeyNote">管理者用の合言葉を入れてください。この端末には覚えさせません。</div>
     <label for="adminKeyInput">管理者用の合言葉</label>
     <input id="adminKeyInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label class="inl" id="adminRememberRow" style="display:none"><input type="checkbox" id="adminRemember" checked>このPCで覚えておく（次から合言葉を入れずに開きます）</label>
     <button class="primary" id="adminKeyBtn" type="button">開く</button>
     <button class="sub" type="button" data-home>やめる</button>
     <div class="status err" id="adminKeyStatus" role="status" aria-live="polite"></div>
@@ -465,6 +466,7 @@ td.n,th.n{text-align:center;white-space:nowrap}
     </div>
 
     <button class="sub" type="button" id="adminClose">管理者画面を閉じる</button>
+    <button class="sub sm" type="button" id="adminForget" style="display:none">このPCで覚えた合言葉を忘れる</button>
   </div>
 </div>
 
@@ -510,7 +512,7 @@ function api(action, data, admin) {
   return p.then(function (res) {
     $('busy').classList.remove('on');
     if (res && res.auth) { setKey(''); show('key'); setMsg('keyStatus', '合言葉が違います。もう一度入れてください。', true); throw new Error('合言葉が違います。'); }
-    if (res && res.adminAuth) { adminKey = ''; openAdmin(); setMsg('adminKeyStatus', '管理者用の合言葉が違います。', true); throw new Error('管理者用の合言葉が違います。'); }
+    if (res && res.adminAuth) { adminKey = ''; setAdminSaved(''); openAdmin(); setMsg('adminKeyStatus', '管理者用の合言葉が違います。', true); throw new Error('管理者用の合言葉が違います。'); }
     if (!res || !res.ok) { var e = new Error(res && res.error ? res.error : '保存先から返事がありませんでした。'); e.pinWrong = res && res.pinWrong; throw e; }
     return res;
   }, function (e) { $('busy').classList.remove('on'); throw e; });
@@ -550,10 +552,24 @@ document.addEventListener('click', function (e) { if (e.target.closest('[data-ho
 
 // アドレスの最後が「#admin」のとき（PC の管理画面のショートカット）は、名前の一覧ではなく管理者画面を開く
 var ADMIN_PC = location.hash === '#admin';
+// 管理者用の合言葉は、PC の管理画面のショートカット（#admin）で「覚えておく」を選んだときだけ、その PC に覚える（本人の決定 2026-12-18）
+function getAdminSaved() { if (!ADMIN_PC) return ''; try { return localStorage.getItem('harukaen_tc_admin') || ''; } catch (e) { return ''; } }
+function setAdminSaved(k) { try { if (k && ADMIN_PC) localStorage.setItem('harukaen_tc_admin', k); else localStorage.removeItem('harukaen_tc_admin'); } catch (e) {} }
 function goHome() {
   who = ''; pin = ''; me = null; adminKey = ''; base = null;
   $('adminKeyInput').value = '';
-  if (ADMIN_PC) { setMsg('adminKeyStatus', ''); openAdmin(); return; }
+  if (ADMIN_PC) {
+    setMsg('adminKeyStatus', '');
+    var saved = getAdminSaved();
+    if (saved && getKey()) {
+      adminKey = saved;
+      api('adminBase', {}, true).then(function (r) { setBase(r); openAdmin(); switchTab('today'); }, function (e) {
+        if (adminKey) { adminKey = ''; openAdmin(); setMsg('adminKeyStatus', e.message, true); }
+      });
+      return;
+    }
+    openAdmin(); return;
+  }
   show('home');
   loadStaff();
 }
@@ -840,13 +856,22 @@ function openAdmin() {
   $('adminKeyCard').style.display = adminKey ? 'none' : '';
   $('adminBody').style.display = adminKey ? '' : 'none';
   if (!adminKey) setTimeout(function () { $('adminKeyInput').focus(); }, 100);
+  $('adminRememberRow').style.display = ADMIN_PC ? '' : 'none';
+  $('adminKeyNote').textContent = ADMIN_PC ? '管理者用の合言葉を入れてください。' : '管理者用の合言葉を入れてください。この端末には覚えさせません。';
+  $('adminForget').style.display = getAdminSaved() ? '' : 'none';
 }
+$('adminForget').addEventListener('click', function () {
+  ask('このPCで覚えた管理者用の合言葉を忘れますか？次からは合言葉を入れて開きます。', '忘れる').then(function (ok) {
+    if (!ok) return;
+    setAdminSaved(''); $('adminForget').style.display = 'none'; adminMsg('このPCの合言葉を忘れました。');
+  });
+});
 $('adminLink').addEventListener('click', function () { adminKey = ''; setMsg('adminKeyStatus', ''); openAdmin(); });
 $('adminKeyBtn').addEventListener('click', function () {
   var k = $('adminKeyInput').value.trim();
   if (!k) { setMsg('adminKeyStatus', '管理者用の合言葉を入れてください。', true); return; }
   adminKey = k;
-  api('adminBase', {}, true).then(function (r) { $('adminKeyInput').value = ''; setBase(r); openAdmin(); switchTab('today'); }, function (e) {
+  api('adminBase', {}, true).then(function (r) { $('adminKeyInput').value = ''; if (ADMIN_PC && $('adminRemember').checked) setAdminSaved(k); setBase(r); openAdmin(); switchTab('today'); }, function (e) {
     if (adminKey) { adminKey = ''; setMsg('adminKeyStatus', e.message, true); }
   });
 });
