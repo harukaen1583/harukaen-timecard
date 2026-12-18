@@ -152,6 +152,15 @@ button{cursor:pointer}button:disabled{opacity:.55}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
 .tabs button{flex:1 1 auto;padding:10px 8px;background:#fff;color:#1f5a8a;border:1px solid #b6c2cc;border-radius:10px;font-size:16px;font-weight:700}
 .tabs button.on{background:#1f5a8a;color:#fff;border-color:#1f5a8a}
+/* 管理画面のタブは種類ごとの組に分ける（2026-12-18） */
+#adminTabs{display:block;margin:12px 0}
+#adminTabs .tgrp{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 8px;border-radius:12px;margin-bottom:6px}
+#adminTabs .tgrp .tg{flex:0 0 auto;width:5.6em;font-size:13px;font-weight:700;line-height:1.3}
+#adminTabs .g-day{background:#e3eef7}#adminTabs .g-day .tg{color:#1f5a8a}
+#adminTabs .g-sum{background:#e8f3e6}#adminTabs .g-sum .tg{color:#2f6a2a}
+#adminTabs .g-set{background:#eeeae4}#adminTabs .g-set .tg{color:#6b5640}
+#adminTabs .tgrp button{padding:9px 8px}
+.tplPlace .hbtns button{min-width:5em}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{padding:8px 6px;border-bottom:1px solid #e3e9ee;text-align:left;vertical-align:top}
 td.n,th.n{text-align:center;white-space:nowrap}
@@ -318,15 +327,21 @@ td.n,th.n{text-align:center;white-space:nowrap}
   </div>
   <div id="adminBody" style="display:none">
     <div class="tabs" id="adminTabs">
-      <button type="button" data-tab="today" class="on">今日の様子</button>
-      <button type="button" data-tab="inst">指示書</button>
-      <button type="button" data-tab="day">打刻と報告</button>
-      <button type="button" data-tab="month">月の集計</button>
-      <button type="button" data-tab="year">年の残り</button>
-      <button type="button" data-tab="tpl">テンプレート</button>
-      <button type="button" data-tab="place">場所</button>
-      <button type="button" data-tab="staff">従業員</button>
-      <button type="button" data-tab="set">チェック項目・設定</button>
+      <div class="tgrp g-day"><span class="tg">毎日使う</span>
+        <button type="button" data-tab="today" class="on">今日の様子</button>
+        <button type="button" data-tab="inst">指示書</button>
+        <button type="button" data-tab="day">打刻と報告</button>
+      </div>
+      <div class="tgrp g-sum"><span class="tg">集計</span>
+        <button type="button" data-tab="month">月の集計</button>
+        <button type="button" data-tab="year">年の残り</button>
+      </div>
+      <div class="tgrp g-set"><span class="tg">アプリの設定</span>
+        <button type="button" data-tab="tpl">テンプレート</button>
+        <button type="button" data-tab="place">場所</button>
+        <button type="button" data-tab="staff">従業員</button>
+        <button type="button" data-tab="set">チェック項目・設定</button>
+      </div>
     </div>
     <div class="status" id="adminStatus" role="status" aria-live="polite"></div>
 
@@ -455,6 +470,9 @@ td.n,th.n{text-align:center;white-space:nowrap}
         <h2 style="margin-top:18px">直売の開始時刻</h2>
         <div class="note">シーズン中、指示の一番上に毎日出ます。違う日だけ、その日の指示書で直してください。</div>
         <input type="time" id="directSale">
+        <h2 style="margin-top:18px">いちご狩りのいつもの開始時刻</h2>
+        <div class="note">いちご狩りの開始は、予約ページの一番早い時間帯を自動で読みます。ただ、満員の時間帯は予約ページに出ないので、一番早い時間帯がこの時刻より遅い日は、この時刻にします。本当に遅く始まる日は、その日の指示書で直してください。</div>
+        <input type="time" id="usualPick">
         <h2 style="margin-top:18px">予約の管理画面のアドレス</h2>
         <div class="note">入れておくと、指示書の画面に「予約の管理画面を開く」ボタンが出ます。従業員の画面には出ません。パスワードは入れないでください。</div>
         <input type="text" id="bookUrl" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://">
@@ -663,7 +681,9 @@ function renderMe() {
   $('instCard').style.display = me.state === '出勤前' || me.instOff ? 'none' : '';
   $('meInfo').innerHTML = infoHtml(me.info);
   // 指示がないのは出し忘れのこともあるので、社長に確かめてもらう（「確認しました」も出さない）
-  $('meInst').innerHTML = me.items.length ? me.items.map(instHtml).join('') : '<div class="warn">今日の指示を社長に確認してください。</div>';
+  // 指示書を作っていない日は、自動で入った指示（手入れなど）と一緒に「社長に確認」も出す
+  var askBoss = '<div class="warn">今日の指示を社長に確認してください。</div>';
+  $('meInst').innerHTML = me.items.length ? (me.draft ? askBoss : '') + me.items.map(instHtml).join('') : askBoss;
   if (!me.items.length) $('meConfirm').innerHTML = '';
   else if (me.state === '出勤前' || me.state === '退勤済み') $('meConfirm').innerHTML = me.confirmed ? '<div class="done">✓ ' + esc(me.confirmed) + ' に確認しました</div>' : '';
   else $('meConfirm').innerHTML = me.confirmed ? '<div class="done">✓ ' + esc(me.confirmed) + ' に確認しました</div>' :
@@ -745,7 +765,7 @@ $('meActs').addEventListener('click', function (e) {
     me = r.person;
     if (act === '出勤' && me.instOff) done(r.message + '。\n今日もよろしくお願いします。');
     else if (act === '出勤') {
-      renderMe(); setMsg('meStatus', r.message + (me.items.length ? '。今日の指示を読んで、「指示を確認しました」を押してください。' : '。今日の指示を社長に確認してください。'));
+      renderMe(); setMsg('meStatus', r.message + (me.items.length && !me.draft ? '。今日の指示を読んで、「指示を確認しました」を押してください。' : '。今日の指示を社長に確認してください。'));
       setTimeout(function () { $('instCard').scrollIntoView({behavior: 'smooth'}); }, 400);
     } else done(r.message);
   }, function (e) { setMsg('meStatus', e.message, true); });
@@ -1241,7 +1261,9 @@ $('instPicker').addEventListener('click', function (e) {
   var b = e.target.closest('[data-t]');
   if (!b) return;
   var t = tplById(b.dataset.t);
-  instItems.push({templateId: t.id, name: t.name, to: instWho || t.to || '全員', priority: t.priority, text: '', extra: '', places: [], placeText: '', cond: '', steps: t.steps.map(stepKey), emph: ''});
+  // いつもの場所があれば、最初から入れておく
+  var tp = (t.places || []).slice();
+  instItems.push({templateId: t.id, name: t.name, to: instWho || t.to || '全員', priority: t.priority, text: '', extra: '', places: tp, placeText: tp.length ? '' : (t.place || ''), cond: '', steps: t.steps.map(stepKey), emph: ''});
   $('instPicker').style.display = 'none';
   instDirty = true; renderInst();
   adminMsg('「' + t.name + '」を入れました。');
@@ -1463,13 +1485,15 @@ function renderTplList() {
     return '<div class="listRow"><span><span class="nm">' + esc(t.name) + '</span>' + (t.use ? '' : ' <span class="note">（使わない）</span>') +
       '<br><span class="note">' + scheduleText(t.schedule) + (t.seasonOnly ? '（シーズン中だけ）' : '') + '・工程' + t.steps.length + 'つ' +
       (t.steps.length ? '（' + t.steps.map(function (s) { return esc(stepKey(s)); }).join('→') + '）' : '') +
-      (t.steps.some(function (s) { return s.p; }) ? '・図解あり' : '') + (t.stepReport ? '・工程ごとに報告' : '') + (toList(t.to)[0] !== '全員' ? '・' + esc(toList(t.to).map(san).join('・')) + 'あて' : '') + '</span></span>' +
+      (t.steps.some(function (s) { return s.p; }) ? '・図解あり' : '') + (t.stepReport ? '・工程ごとに報告' : '') +
+      (t.places && t.places.length ? '・いつもの場所 ' + esc(placeText(t.places)) : t.place ? '・いつもの場所 ' + esc(t.place) : '') + (toList(t.to)[0] !== '全員' ? '・' + esc(toList(t.to).map(san).join('・')) + 'あて' : '') + '</span></span>' +
       '<button class="sub sm" type="button" data-tedit="' + esc(t.id) + '">直す</button></div>';
   }).join('') : '<div class="note">まだテンプレートがありません。</div>';
   if (tplEdit) renderTplEdit();
 }
 function openTpl(t) {
-  tplEdit = t ? JSON.parse(JSON.stringify(t)) : {id: '', name: '', priority: 2, to: '全員', desc: '', steps: [{n: '', t: ''}], caution: '', checks: [], schedule: 'なし', seasonOnly: false, use: true};
+  tplEdit = t ? JSON.parse(JSON.stringify(t)) : {id: '', name: '', priority: 2, to: '全員', desc: '', steps: [{n: '', t: ''}], caution: '', checks: [], schedule: 'なし', seasonOnly: false, use: true, places: [], place: ''};
+  if (!tplEdit.places) tplEdit.places = [];
   // 名前のない古い手順は、1行目を工程の名前にする
   tplEdit.steps.forEach(function (s) {
     if (!s.n && s.t) { var ls = String(s.t).split('\n'); s.n = ls[0].slice(0, 40); s.t = ls.slice(1).join('\n'); }
@@ -1482,6 +1506,27 @@ function openTpl(t) {
 }
 $('tplNew').addEventListener('click', function () { openTpl(null); });
 $('tplList').addEventListener('click', function (e) { var b = e.target.closest('[data-tedit]'); if (b) openTpl(tplById(b.dataset.tedit)); });
+// テンプレートの「いつもの場所」。ハウスと区分けの名前で選ぶ（ベッドの範囲などは、その日の指示書で選ぶ）
+function tplPlaceHtml(t) {
+  var on = {};
+  t.places.forEach(function (p) { on[p.h] = true; });
+  var txt = t.places.length ? placeText(t.places) : t.place;
+  var h = '<div class="tplPlace"><label>いつもの場所（あれば）</label><div class="note">決めておくと、指示書でこの作業名を押したときに最初から入ります。違う日は指示書で変えられます。</div>' +
+    '<div class="ploc" style="font-size:16px">' + (txt ? esc(txt) : '<span class="note">（決めていない）</span>') + '</div>' +
+    '<div class="hbtns">' + base.houses.map(function (hs) {
+      return '<button type="button" data-tph="' + esc(hs.name) + '"' + (on[hs.name] ? ' class="on"' : '') + '>' + esc(hs.name) + '</button>';
+    }).join('') + '</div>';
+  base.houses.forEach(function (hs) {
+    if (!on[hs.name]) return;
+    var names = base.places.filter(function (p) { return p.use && p.house === hs.name; });
+    if (!names.length) return;
+    h += '<div class="hbox" data-tpb="' + esc(hs.name) + '"><b>' + esc(hs.name) + '</b>（押さなければ全体）<div class="names2">' + names.map(function (p) {
+      var sel = t.places.some(function (x) { return x.h === hs.name && x.k === 'name' && x.v === p.name; });
+      return '<button type="button" data-tpn="' + esc(p.name) + '"' + (sel ? ' class="on"' : '') + '>' + esc(p.name) + '</button>';
+    }).join('') + '</div></div>';
+  });
+  return h + (txt ? '<button class="sub sm" type="button" data-tpclr>いつもの場所をなしにする</button>' : '') + '</div>';
+}
 function renderTplEdit() {
   var t = tplEdit;
   var sch = t.schedule === '毎日' ? '毎日' : (!t.schedule || t.schedule === 'なし') ? 'なし' : '曜日';
@@ -1489,6 +1534,7 @@ function renderTplEdit() {
   $('tplEdit').innerHTML = '<h2>' + (t.id ? 'テンプレートを直す' : '新しいテンプレート') + '</h2>' +
     '<label>作業名</label><input type="text" data-tf="name" value="' + esc(t.name) + '" placeholder="例：ランナー回し">' +
     '<label>ふだんのあて先（何人でも選べます）</label>' + toButtons(t.to, 'data-tto') +
+    tplPlaceHtml(t) +
     '<label>説明（あれば）</label><textarea data-tf="desc" placeholder="例：伸びたランナーを、ベッドの外側へ回す作業です">' + esc(t.desc) + '</textarea>' +
     '<label>工程</label><div class="note">指示書では、この中からその日にやる工程を選べます。名前は短く、やり方・ねらいは詳しく書いてください。</div>' + t.steps.map(function (s, i) {
       var img = s.preview || (s.p ? photoUrl(s.p, 800) : '');
@@ -1534,6 +1580,22 @@ $('tplEdit').addEventListener('click', function (e) {
   var box = b.closest('[data-si]'), si = box ? Number(box.dataset.si) : -1;
   if (b.dataset.tpri) { tplEdit.priority = Number(b.dataset.tpri); renderTplEdit(); }
   else if (b.dataset.tto) { tplEdit.to = toggleTo(tplEdit.to, b.dataset.tto); renderTplEdit(); }
+  else if (b.dataset.tph) {
+    // いつもの場所：ハウスを押すと全体。もう一度押すと外す
+    var th = b.dataset.tph, thad = tplEdit.places.some(function (p) { return p.h === th; });
+    tplEdit.places = thad ? tplEdit.places.filter(function (p) { return p.h !== th; }) : tplEdit.places.concat([{h: th, k: 'all'}]);
+    tplEdit.place = ''; renderTplEdit();
+  }
+  else if (b.dataset.tpn) {
+    // 区分けの名前：押すとそのハウスの全体の代わりに入る。もう一度押すと外す
+    var tpb = b.closest('[data-tpb]'), tph = tpb.dataset.tpb, tpn = b.dataset.tpn;
+    var tin = tplEdit.places.some(function (p) { return p.h === tph && p.k === 'name' && p.v === tpn; });
+    if (tin) tplEdit.places = tplEdit.places.filter(function (p) { return !(p.h === tph && p.k === 'name' && p.v === tpn); });
+    else tplEdit.places = tplEdit.places.filter(function (p) { return !(p.h === tph && p.k === 'all'); }).concat([{h: tph, k: 'name', v: tpn}]);
+    if (!tplEdit.places.some(function (p) { return p.h === tph; })) tplEdit.places.push({h: tph, k: 'all'});
+    tplEdit.place = ''; renderTplEdit();
+  }
+  else if (b.dataset.tpclr !== undefined) { tplEdit.places = []; tplEdit.place = ''; renderTplEdit(); }
   else if (b.dataset.sadd !== undefined) { tplEdit.steps.push({n: '', t: ''}); renderTplEdit(); var ns = document.querySelectorAll('#tplEdit [data-sn]'); ns[ns.length - 1].focus(); }
   else if (b.dataset.smv) { var j = si + Number(b.dataset.smv); if (j < 0 || j >= tplEdit.steps.length) return; var x = tplEdit.steps[si]; tplEdit.steps[si] = tplEdit.steps[j]; tplEdit.steps[j] = x; renderTplEdit(); }
   else if (b.dataset.sdel !== undefined) { tplEdit.steps.splice(si, 1); renderTplEdit(); }
@@ -1584,7 +1646,7 @@ function saveTpl() {
   api('saveTemplate', {
     id: t.id, name: t.name, priority: t.priority, to: t.to, desc: t.desc, caution: t.caution,
     steps: steps.map(function (s) { return {n: s.n.trim(), t: s.t || '', p: s.p || ''}; }), checks: t.checksText.split('\n'),
-    schedule: t.schedule, seasonOnly: t.seasonOnly, use: t.use, stepReport: t.stepReport === true
+    schedule: t.schedule, seasonOnly: t.seasonOnly, use: t.use, stepReport: t.stepReport === true, places: t.places || []
   }, true).then(function (r) { tplEdit = null; $('tplEdit').style.display = 'none'; setBase(r.base); renderTplList(); adminMsg(r.message); }, adminFail);
 }
 
@@ -1671,6 +1733,7 @@ function renderSettings() {
   $('breakMode').innerHTML = opts((base.breakModes.length ? base.breakModes : ['退勤のときに入れる', '休憩のたびに打刻する']).map(function (m) { return [m, m]; }), s.breakMode || '退勤のときに入れる');
   $('instMode').innerHTML = opts(base.instModes.map(function (m) { return [m, m]; }), s.instMode || '使う');
   $('directSale').value = padT(s.directSale || '9:30');
+  $('usualPick').value = padT(s.usualPick || '9:30');
   $('bookUrl').value = s.bookUrl || '';
   var pcs = [100, 95, 90, 85, 80, 75, 70];
   if (s.goalPct && pcs.indexOf(s.goalPct) < 0) pcs.push(s.goalPct);
@@ -1702,7 +1765,7 @@ $('ckList').addEventListener('click', function (e) {
 $('ckAdd').addEventListener('click', function () { ckItems.push({name: '', when: '毎日', use: true}); renderCk(); var ins = document.querySelectorAll('#ckList input[type=text]'); ins[ins.length - 1].focus(); });
 $('setSave').addEventListener('click', function () {
   api('saveChecks', {items: ckItems, seasonStart: $('ssM').value + '-' + $('ssD').value, seasonEnd: $('seM').value + '-' + $('seD').value, closing: $('closing').value, breakMode: $('breakMode').value, instMode: $('instMode').value,
-    directSale: $('directSale').value, bookUrl: $('bookUrl').value.trim(), goalPct: $('goalPct').value}, true)
+    directSale: $('directSale').value, usualPick: $('usualPick').value, bookUrl: $('bookUrl').value.trim(), goalPct: $('goalPct').value}, true)
     .then(function (r) { setBase(r.base); renderSettings(); adminMsg(r.message); }, adminFail);
 });
 
