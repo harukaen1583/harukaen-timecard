@@ -828,13 +828,14 @@ $('outBtn').addEventListener('click', function () {
   }
   var checks = me.checks.map(function (c, i) { return {name: c, done: document.querySelector('[data-c="' + i + '"]').checked}; });
   var noProg = outProg.reduce(function (n, p) { return n + (p.rep.length ? p.rep : [p]).filter(function (x) { return !x.status; }).length; }, 0);
-  var noChk = checks.filter(function (c) { return !c.done; }).length;
+  var noChk = checks.filter(function (c) { return !c.done; }).map(function (c) { return c.name; });
   var warn = [];
   if (noProg) warn.push('進み具合を選んでいないところが' + noProg + 'つあります。');
-  if (noChk) warn.push('チェックしていない項目が' + noChk + 'つあります。');
+  // どの項目か分かるように名前を出す（2026-12-18。気づかずに退勤したため）
+  if (noChk.length) warn.push('片付け・掃除のチェックが付いていません：\n' + noChk.map(function (n) { return '・' + n; }).join('\n') + '\nやったものは「戻って入れる」でチェックしてください。');
   var go = warn.length ? ask(warn.join('\n') + '\nこのまま退勤しますか？', 'このまま退勤する', '戻って入れる') : Promise.resolve(true);
   go.then(function (ok) {
-    if (!ok) return;
+    if (!ok) { if (noChk.length) $('outChkCard').scrollIntoView({behavior: 'smooth'}); return; }
     var data = {name: who, pin: pin, progress: outProg.map(function (p) { return {name: p.name, place: p.place, priority: p.priority, status: p.status, note: p.note, steps: p.rep}; }), checks: checks, work: $('outWork').value};
     if (me.askBreak) data.breakMin = brk;
     api('clockOut', data).then(function (r) { me = r.person; done(r.message); },
