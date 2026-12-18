@@ -311,7 +311,7 @@ td.n,th.n{text-align:center;white-space:nowrap}
     <div class="note" id="adminKeyNote">管理者用の合言葉を入れてください。この端末には覚えさせません。</div>
     <label for="adminKeyInput">管理者用の合言葉</label>
     <input id="adminKeyInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <label class="inl" id="adminRememberRow" style="display:none"><input type="checkbox" id="adminRemember" checked>このPCで覚えておく（次から合言葉を入れずに開きます）</label>
+    <label class="inl" id="adminRememberRow" style="display:none"><input type="checkbox" id="adminRemember" checked>この端末で覚えておく（次から合言葉を入れずに開きます）</label>
     <button class="primary" id="adminKeyBtn" type="button">開く</button>
     <button class="sub" type="button" data-home>やめる</button>
     <div class="status err" id="adminKeyStatus" role="status" aria-live="polite"></div>
@@ -466,7 +466,7 @@ td.n,th.n{text-align:center;white-space:nowrap}
     </div>
 
     <button class="sub" type="button" id="adminClose">管理者画面を閉じる</button>
-    <button class="sub sm" type="button" id="adminForget" style="display:none">このPCで覚えた合言葉を忘れる</button>
+    <button class="sub sm" type="button" id="adminForget" style="display:none">この端末で覚えた合言葉を忘れる</button>
   </div>
 </div>
 
@@ -552,7 +552,7 @@ document.addEventListener('click', function (e) { if (e.target.closest('[data-ho
 
 // アドレスの最後が「#admin」のとき（PC の管理画面のショートカット）は、名前の一覧ではなく管理者画面を開く
 var ADMIN_PC = location.hash === '#admin';
-// 管理者用の合言葉は、PC の管理画面のショートカット（#admin）で「覚えておく」を選んだときだけ、その PC に覚える（本人の決定 2026-12-18）
+// 管理者用の合言葉は、PC・スマホの管理画面の入口（#admin。スマホは admin.html から）で「覚えておく」を選んだときだけ、その PC に覚える（本人の決定 2026-12-18）
 function getAdminSaved() { if (!ADMIN_PC) return ''; try { return localStorage.getItem('harukaen_tc_admin') || ''; } catch (e) { return ''; } }
 function setAdminSaved(k) { try { if (k && ADMIN_PC) localStorage.setItem('harukaen_tc_admin', k); else localStorage.removeItem('harukaen_tc_admin'); } catch (e) {} }
 function goHome() {
@@ -861,9 +861,9 @@ function openAdmin() {
   $('adminForget').style.display = getAdminSaved() ? '' : 'none';
 }
 $('adminForget').addEventListener('click', function () {
-  ask('このPCで覚えた管理者用の合言葉を忘れますか？次からは合言葉を入れて開きます。', '忘れる').then(function (ok) {
+  ask('この端末で覚えた管理者用の合言葉を忘れますか？次からは合言葉を入れて開きます。', '忘れる').then(function (ok) {
     if (!ok) return;
-    setAdminSaved(''); $('adminForget').style.display = 'none'; adminMsg('このPCの合言葉を忘れました。');
+    setAdminSaved(''); $('adminForget').style.display = 'none'; adminMsg('この端末の合言葉を忘れました。');
   });
 });
 $('adminLink').addEventListener('click', function () { adminKey = ''; setMsg('adminKeyStatus', ''); openAdmin(); });

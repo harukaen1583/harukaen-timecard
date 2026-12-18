@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<!-- 春香園 タイムカード管理（スマホのホーム画面用の入口）。開くと管理者画面（index.html#admin）へ移る -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>春香園 タイムカード管理</title>
+<meta name="theme-color" content="#7a2e1f">
+<link rel="manifest" href="manifest-admin.json">
+<link rel="icon" href="icon-admin-192.png">
+<link rel="apple-touch-icon" href="icon-admin-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="タイムカード管理">
+<style>body{font-family:system-ui,sans-serif;background:#f3f6f8;color:#1f2a33;padding:24px;font-size:18px}a{color:#7a2e1f}</style>
+</head>
+<body>
+<p id="msg">タイムカードの管理者画面を開いています…</p>
+<p id="inst" style="display:none">スマホのホーム画面に置くときは、Chrome の右上の「︙」から「ホーム画面に追加」か「アプリをインストール」を押してください。置いたら、そのアイコンから開きます。</p>
+<p><a href="./#admin" id="go">管理者画面を開く</a></p>
+<script>
+// ホーム画面に置いたアプリから開いたときは、すぐ管理者画面へ。ブラウザで開いたときは、置き方を見せてから移る
+var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+if (standalone) location.replace('./#admin');
+else { document.getElementById('msg').textContent = 'タイムカードの管理者画面の入口です。'; document.getElementById('inst').style.display = ''; }
+</script>
+</body>
+</html>
