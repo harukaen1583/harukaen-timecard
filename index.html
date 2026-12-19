@@ -89,6 +89,18 @@ button{cursor:pointer}button:disabled{opacity:.55}
 .hbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .hbtns button{padding:9px 12px;border:2px solid #c9d4dd;border-radius:9px;background:#fff;font-size:16px;font-weight:800;color:#1f2a33}
 .hbtns button.on{background:#1f5a8a;border-color:#1f5a8a;color:#fff}
+.hbtns button.via{border-style:dashed;border-color:#1f5a8a;color:#1f5a8a;background:#eef4f9}
+.dupWarn{background:#fff7d6;border:2px solid #e0b400;border-radius:10px;padding:8px 12px;margin-top:10px;font-size:16px;font-weight:700;color:#6b5200}
+.ed.hl{border-color:#e0b400;box-shadow:0 0 0 3px #ffe68a}
+.tmRow{border:2px solid #dde4ea;border-radius:12px;padding:10px 12px;margin-top:10px;background:#fbfcfd}
+.tmRow.off{background:#fff;border-style:dashed}
+.tmHead{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:18px;font-weight:800}
+.logDay{border-top:3px solid #1f5a8a;margin-top:14px;padding-top:8px}
+.logP{border:1px solid #dde4ea;border-radius:10px;padding:8px 10px;margin-top:8px;background:#fff}
+.logP .st{font-weight:800}
+.logI{margin-top:4px;font-size:16px}
+.logI .r{font-weight:800;color:#1f5a8a}
+.logI .r.no{color:#a33}
 .hbox{border:1px solid #dde4ea;border-radius:10px;padding:8px 10px;margin-top:8px;background:#fff}
 .hbox .parts{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .hbox .part{display:inline-flex;align-items:center;gap:4px;background:#e6eef6;color:#1f5a8a;border-radius:20px;padding:4px 4px 4px 10px;font-weight:800}
@@ -331,6 +343,7 @@ td.n,th.n{text-align:center;white-space:nowrap}
         <button type="button" data-tab="today" class="on">今日の様子</button>
         <button type="button" data-tab="inst">指示書</button>
         <button type="button" data-tab="day">打刻と報告</button>
+        <button type="button" data-tab="log">指示と報告の一覧</button>
       </div>
       <div class="tgrp g-sum"><span class="tg">集計</span>
         <button type="button" data-tab="month">月の集計</button>
@@ -361,6 +374,7 @@ td.n,th.n{text-align:center;white-space:nowrap}
         <div class="dayState" id="instState"></div>
         <div class="tabs" id="instWho"></div>
         <div class="note" id="instWhoNote"></div>
+        <div id="instDup"></div>
         <div id="instItems"></div>
         <button class="sub" type="button" id="instAddTpl">＋ テンプレートから選ぶ</button>
         <div class="picker" id="instPicker" style="display:none"></div>
@@ -381,6 +395,20 @@ td.n,th.n{text-align:center;white-space:nowrap}
         <label for="dayDate">日付</label><input id="dayDate" type="date">
       </div>
       <div id="dayPeople"></div>
+    </div>
+
+    <div class="atab" id="t-log" style="display:none">
+      <div class="card">
+        <h2>指示と報告の一覧</h2>
+        <div class="hbtns" id="logMode"><button type="button" data-lm="month" class="on">月ごと</button><button type="button" data-lm="range">期間を選ぶ</button></div>
+        <div id="logMonthBox"><label for="logMonth">月</label><input id="logMonth" type="month"></div>
+        <div class="row" id="logRangeBox" style="display:none"><div><label for="logFrom">始めの日</label><input id="logFrom" type="date"></div><div><label for="logTo">終わりの日</label><input id="logTo" type="date"></div></div>
+        <div class="row"><div><label for="logWho">人</label><select id="logWho"></select></div>
+          <div><label>並べ方</label><div class="hbtns" id="logView"><button type="button" data-lv="day" class="on">日ごと</button><button type="button" data-lv="person">人ごと</button></div></div></div>
+        <button class="sub" type="button" id="logLoad">この条件で見る</button>
+        <div class="note" id="logNote"></div>
+      </div>
+      <div id="logBody"></div>
     </div>
 
     <div class="atab" id="t-month" style="display:none">
@@ -929,6 +957,7 @@ function switchTab(name) {
   if (name === 'inst') loadInst($('instDate').value || base.today);
   else if (name === 'day') loadDay($('dayDate').value || base.today);
   else if (name === 'month') loadMonth($('monthInput').value || defaultMonth());
+  else if (name === 'log') openLog();
   else if (name === 'year') loadYear(yearData ? yearData.year : base.today.slice(0, 4));
   else renderTab();
 }
@@ -1080,14 +1109,38 @@ function whoSees(it, name) {
   return !!(s && s.group && a.indexOf(s.group + 'グループ') >= 0);
 }
 function groupNames(g) { return base.staff.filter(function (s) { return s.active && s.group + 'グループ' === g; }).map(function (s) { return s.call || s.name; }); }
+// 「作業ごと」のタブ（作業名から、だれに出すかを選ぶ。本人の決定 2026-12-20）
+var TASK = '__task';
+function activeNames() { return base.staff.filter(function (s) { return s.active; }).map(function (s) { return s.name; }); }
+// 同じ作業がある人に2回以上出ていないか。[{name, task, n}]（本人の決定 2026-12-20：知らせるだけ。どちらを消すかは社長が決める）
+function instDups() {
+  var out = [];
+  activeNames().forEach(function (n) {
+    var cnt = {}, label = {};
+    instItems.forEach(function (it) {
+      if (!it.templateId || !whoSees(it, n)) return;
+      cnt[it.templateId] = (cnt[it.templateId] || 0) + 1;
+      var t = tplById(it.templateId); label[it.templateId] = t ? t.name : it.name;
+    });
+    Object.keys(cnt).forEach(function (k) { if (cnt[k] > 1) out.push({name: n, task: label[k], n: cnt[k]}); });
+  });
+  return out;
+}
+function dupText(d) { return d.map(function (x) { return san(x.name) + 'に「' + x.task + '」が' + x.n + '回'; }).join('、') + '出ます。'; }
+function renderInstDup() {
+  var d = instDups();
+  $('instDup').innerHTML = d.length ? '<div class="dupWarn">⚠ ' + esc(dupText(d)) + '<br><span style="font-weight:600">あて先が重なっています（その人あてと、全員・グループあての両方など）。いらないほうを消すか、あて先を直してください。</span></div>' : '';
+}
 function renderInstWho() {
-  var names = GROUP_TOS.concat(base.staff.filter(function (s) { return s.active; }).map(function (s) { return s.name; }));
-  if (instWho && names.indexOf(instWho) < 0) instWho = '';
+  var names = GROUP_TOS.concat(activeNames());
+  if (instWho && instWho !== TASK && names.indexOf(instWho) < 0) instWho = '';
   $('instWho').innerHTML = [''].concat(names).map(function (n) {
     var cnt = n ? instItems.filter(function (it) { return whoSees(it, n); }).length : instItems.length;
     return '<button type="button" data-who="' + esc(n) + '"' + (instWho === n ? ' class="on"' : '') + '>' + (n ? esc(san(n)) : 'すべて') + '（' + cnt + '）</button>';
-  }).join('');
-  $('instWhoNote').textContent = !instWho ? '' : isGroup(instWho) ?
+  }).join('') + '<button type="button" data-who="' + TASK + '"' + (instWho === TASK ? ' class="on"' : '') + '>作業ごと</button>';
+  renderInstDup();
+  $('instWhoNote').textContent = !instWho ? '' : instWho === TASK ?
+    '作業ごとに、だれに出すかを選びます。名前を押すと、その人に出る／出ないが切りかわります（点線の枠は、全員あて・グループあてでその人にも出ているもの）。工程や場所は「開く」で直してください。' : isGroup(instWho) ?
     instWho + '（' + (groupNames(instWho).join('・') || 'まだだれもいません') + '）あてと全員あての指示です。ここで足した指示は' + instWho + 'あてになります。グループ分けは「従業員」で変えられます。' :
     instWho + 'さんの画面に出る指示です。ここで足した指示は' + instWho + 'さんあてになります。「全員」やグループあての指示を直すと、ほかの人にも変わります。';
 }
@@ -1100,7 +1153,8 @@ function renderInst() {
   renderInstWho();
   $('instState').className = 'dayState ' + (instSaved ? 'saved' : 'draft');
   $('instState').textContent = jpDate(instLoadedDate) + '：' + (instSaved ? '保存してあります' : 'まだ保存していません（テンプレートから自動で作った下書きです）') + (instDirty ? '　※書きかえ中' : '');
-  var shown = instItems.map(function (it, i) { return {it: it, i: i}; }).filter(function (x) { return !instWho || whoSees(x.it, instWho); });
+  if (instWho === TASK) { renderTaskView(); return; }
+  var shown =instItems.map(function (it, i) { return {it: it, i: i}; }).filter(function (x) { return !instWho || whoSees(x.it, instWho); });
   $('instItems').innerHTML = shown.length ? shown.map(function (x, n) {
     var it = x.it, i = x.i;
     var t = it.templateId ? tplById(it.templateId) : null;
@@ -1118,6 +1172,63 @@ function renderInst() {
       '<label>' + (it.templateId ? 'ひとこと（あれば）' : '指示の内容') + '</label><textarea data-f="text" placeholder="' + (it.templateId ? '例：今日は0番だけでよい' : '例：2番ハウスの通路の草取り') + '">' + esc(it.text) + '</textarea>' +
       '<label>この指示で追加するチェック項目（1行に1つ。なければ空欄）</label><textarea data-f="extra" placeholder="例：ハサミを消毒した">' + esc(it.extra) + '</textarea></div>';
   }).join('') : '<div class="note" style="margin-top:10px">' + (instWho ? instWho + 'への指示はまだありません。' : 'まだ指示がありません。') + '下のボタンから足してください。</div>';
+}
+// 「作業ごと」：今ある指示を1行ずつ、まだ入っていない作業は点線の行で出す
+function renderTaskView() {
+  var names = ['全員'].concat(GROUP_TOS, activeNames());
+  var rows = instItems.map(function (it, i) {
+    var t = it.templateId ? tplById(it.templateId) : null;
+    var cur = toList(it.to);
+    var btns = names.map(function (n) {
+      var on = cur.indexOf(n) >= 0;
+      // その人（グループ）に、全員あて・グループあてで出ている
+      var via = !on && n !== '全員' && whoSees(it, n);
+      return '<button type="button" data-tmto="' + esc(n) + '"' + (on ? ' class="on"' : via ? ' class="via"' : '') + '>' + esc(san(n)) + '</button>';
+    }).join('');
+    return '<div class="tmRow" data-tmi="' + i + '"><div class="tmHead"><span><span class="inum">' + (i + 1) + '</span> ' + esc(it.templateId ? (t ? t.name : it.name) : '自由に書いた指示：' + (it.text.split('\n')[0] || '（空）')) + '</span>' +
+      '<span class="mini"><button type="button" data-tmopen>開く</button></span></div><div class="hbtns">' + btns + '</div></div>';
+  });
+  var used = {};
+  instItems.forEach(function (it) { if (it.templateId) used[it.templateId] = true; });
+  base.templates.filter(function (t) { return t.use && !used[t.id]; }).forEach(function (t) {
+    rows.push('<div class="tmRow off" data-tmt="' + esc(t.id) + '"><div class="tmHead"><span class="note" style="font-size:18px">' + esc(t.name) + '（まだ入っていません）</span></div><div class="hbtns">' +
+      names.map(function (n) { return '<button type="button" data-tmto="' + esc(n) + '">' + esc(san(n)) + '</button>'; }).join('') + '</div></div>');
+  });
+  $('instItems').innerHTML = rows.join('') || '<div class="note" style="margin-top:10px">テンプレートがまだありません。</div>';
+}
+$('instItems').addEventListener('click', function (e) {
+  if (instWho !== TASK) return;
+  var b = e.target.closest('button');
+  if (!b) return;
+  var row = e.target.closest('[data-tmi]'), newRow = e.target.closest('[data-tmt]');
+  if (row && b.dataset.tmopen !== undefined) {
+    // 「すべて」に戻して、その指示を開く
+    var oi = Number(row.dataset.tmi);
+    instWho = ''; placeOpen = -1; renderInst(); flashItem(oi);
+    return;
+  }
+  var n = b.dataset.tmto;
+  if (!n) return;
+  if (row) {
+    var it = instItems[Number(row.dataset.tmi)], cur = toList(it.to);
+    if (cur.indexOf(n) >= 0 && (cur.length === 1)) {
+      // 最後の1つを外すと、この指示は出なくなる（消す）
+      instItems.splice(Number(row.dataset.tmi), 1);
+      adminMsg('「' + (it.name || '指示') + '」をだれにも出さないので、指示書から外しました。');
+    } else it.to = toggleTo(it.to, n);
+  } else if (newRow) {
+    var t = tplById(newRow.dataset.tmt), tp = (t.places || []).slice();
+    instItems.push({templateId: t.id, name: t.name, to: n, priority: t.priority, text: '', extra: '', places: tp, placeText: tp.length ? '' : (t.place || ''), cond: '', steps: t.steps.map(stepKey), emph: ''});
+    adminMsg('「' + t.name + '」を' + san(n) + 'あてで入れました。工程や場所は「開く」で直せます。');
+  }
+  instDirty = true; renderInst();
+});
+// 指示を目立たせて、そこへ画面を動かす
+function flashItem(i) {
+  var el = document.querySelector('#instItems [data-i="' + i + '"]');
+  if (!el) return;
+  el.classList.add('hl'); el.scrollIntoView({behavior: 'smooth', block: 'center'});
+  setTimeout(function () { el.classList.remove('hl'); }, 2500);
 }
 // 場所を選ぶところ。開いている指示は1つだけ
 var placeOpen = -1;
@@ -1249,7 +1360,10 @@ function addPart(it, part) {
   it.placeText = '';
   if (!it.places.some(function (p) { return JSON.stringify(p) === JSON.stringify(part); })) it.places.push(part);
 }
+var pickAgain = '';
+function toLabelAdmin(to) { return toList(to).map(san).join('・'); }
 $('instAddTpl').addEventListener('click', function () {
+  pickAgain = '';
   var list = base.templates.filter(function (t) { return t.use; });
   var p = $('instPicker');
   if (p.style.display !== 'none') { p.style.display = 'none'; return; }
@@ -1261,14 +1375,27 @@ $('instPicker').addEventListener('click', function (e) {
   var b = e.target.closest('[data-t]');
   if (!b) return;
   var t = tplById(b.dataset.t);
+  var who = instWho === TASK ? '' : instWho;
+  // もう入っている作業（今のタブで見えているもの）は、まず知らせてそこへ動かす。もう一度押すと足せる（本人の決定 2026-12-20）
+  var ex = -1;
+  instItems.forEach(function (it, k) { if (ex < 0 && it.templateId === t.id && (!who || whoSees(it, who))) ex = k; });
+  if (ex >= 0 && pickAgain !== t.id) {
+    pickAgain = t.id;
+    if (instWho === TASK) { instWho = ''; placeOpen = -1; renderInst(); }
+    flashItem(ex);
+    adminMsg('「' + t.name + '」はもう入っています（' + toLabelAdmin(instItems[ex].to) + 'あて）。工程などはそこで直してください。それでも足すときは、もう一度「' + t.name + '」を押してください。');
+    return;
+  }
+  pickAgain = '';
   // いつもの場所があれば、最初から入れておく
   var tp = (t.places || []).slice();
-  instItems.push({templateId: t.id, name: t.name, to: instWho || t.to || '全員', priority: t.priority, text: '', extra: '', places: tp, placeText: tp.length ? '' : (t.place || ''), cond: '', steps: t.steps.map(stepKey), emph: ''});
+  instItems.push({templateId: t.id, name: t.name, to: who || t.to || '全員', priority: t.priority, text: '', extra: '', places: tp, placeText: tp.length ? '' : (t.place || ''), cond: '', steps: t.steps.map(stepKey), emph: ''});
   $('instPicker').style.display = 'none';
   instDirty = true; renderInst();
   adminMsg('「' + t.name + '」を入れました。');
 });
 $('instAddFree').addEventListener('click', function () {
+  if (instWho === TASK) { instWho = ''; placeOpen = -1; }
   instItems.push({templateId: '', name: '', to: instWho || '全員', priority: 2, text: '', extra: '', places: [], placeText: '', cond: '', steps: [], emph: ''});
   instDirty = true; renderInst();
   var tas = document.querySelectorAll('#instItems [data-f="text"]');
@@ -1300,12 +1427,20 @@ $('instSave').addEventListener('click', function () {
     if (!it.templateId && !it.text.trim()) { instMsg((i + 1) + '番目の指示（自由に書く）の内容が空です。書くか、「消す」で外してください。', true); return; }
     if (t && t.steps.length && !it.steps.length) { instMsg((i + 1) + '番目の指示（' + t.name + '）の工程を1つ以上選んでください。', true); return; }
   }
+  // あて先が重なって、同じ作業が2回出る人がいるときは確かめる（本人の決定 2026-12-20）
+  var dups = instDups();
+  (dups.length ? ask(dupText(dups) + 'このまま保存しますか？', 'このまま保存', '戻って直す') : Promise.resolve(true)).then(function (ok) {
+    if (!ok) { renderInstDup(); $('instDup').scrollIntoView({behavior: 'smooth', block: 'center'}); return; }
+    doSaveInst();
+  });
+});
+function doSaveInst() {
   instMsg('保存しています…');
   api('saveInstructions', {date: instLoadedDate, items: instItems, info: infoEd || undefined}, true).then(function (r) {
     setInst(r.day);
     instMsg('✓ ' + jpDate(r.day.date) + 'の指示書を保存しました（' + instItems.length + '件）。この日に出勤した人の画面に出ます。');
   }, function (e) { instMsg('保存できませんでした：' + e.message, true); });
-});
+}
 function changeInstDate(date) {
   if (instDirty) {
     ask('指示書を保存していません。日付を変えますか？（書いた内容は消えます）', '変える').then(function (ok) { if (ok) { instDirty = false; loadInst(date); } else $('instDate').value = instLoadedDate; });
@@ -1389,6 +1524,104 @@ $('dayPeople').addEventListener('click', function (e) {
   }
 });
 
+// ---- 指示と報告の一覧（本人の決定 2026-12-20：月ごとを基本に期間も選べる・日ごと／人ごと・人で絞る。打刻の前でも出した指示が見える） ----
+var logData = null, logMode = 'month', logView = 'day';
+// 月 → 締め日で区切った期間（GAS の period_ と同じ）
+function periodOf(month) {
+  var y = Number(month.slice(0, 4)), m = Number(month.slice(5, 7)), c = Number(base.settings.closing);
+  var f = function (yy, mm, dd) { var d = new Date(yy, mm - 1, dd, 12); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); };
+  if (!(c >= 1 && c <= 28)) return {from: f(y, m, 1), to: f(y, m + 1, 0)};
+  return {from: f(y, m - 1, c + 1), to: f(y, m, c)};
+}
+function openLog() {
+  var cur = $('logWho').value;
+  $('logWho').innerHTML = '<option value="">全員</option>' + base.staff.filter(function (s) { return s.active; }).map(function (s) { return '<option>' + esc(s.name) + '</option>'; }).join('');
+  $('logWho').value = cur || '';
+  if (!$('logMonth').value) $('logMonth').value = defaultMonth();
+  if (!$('logFrom').value) { var p = periodOf($('logMonth').value); $('logFrom').value = p.from; $('logTo').value = p.to; }
+  loadLog();
+}
+function loadLog() {
+  var p = logMode === 'month' ? periodOf($('logMonth').value || defaultMonth()) : {from: $('logFrom').value, to: $('logTo').value};
+  if (!p.from || !p.to) { adminMsg('始めの日と終わりの日を選んでください。', true); return; }
+  $('logBody').innerHTML = '<div class="card note">読み込んでいます…</div>';
+  return api('adminLog', {from: p.from, to: p.to, name: $('logWho').value}, true).then(function (r) { logData = r; renderLog(); }, adminFail);
+}
+$('logMode').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-lm]'); if (!b) return;
+  logMode = b.dataset.lm;
+  document.querySelectorAll('#logMode button').forEach(function (x) { x.classList.toggle('on', x === b); });
+  $('logMonthBox').style.display = logMode === 'month' ? '' : 'none';
+  $('logRangeBox').style.display = logMode === 'range' ? '' : 'none';
+  loadLog();
+});
+$('logView').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-lv]'); if (!b) return;
+  logView = b.dataset.lv;
+  document.querySelectorAll('#logView button').forEach(function (x) { x.classList.toggle('on', x === b); });
+  if (logData) renderLog();
+});
+$('logMonth').addEventListener('change', function () { if ($('logMonth').value) loadLog(); });
+$('logWho').addEventListener('change', loadLog);
+$('logLoad').addEventListener('click', loadLog);
+// 1人の1日分：打刻・指示の確認・指示ごとの報告・片付けのチェック・自由記入
+function logPersonHtml(p, date, head) {
+  var today = logData.today;
+  var h = '<div class="logP"><div class="tmHead" style="font-size:17px"><span>' + head + '</span><span class="note">' +
+    (p.in ? (p.segs && p.segs.length > 1 ? p.segs.map(function (s) { return esc(s.in) + '〜' + esc(s.out || '―'); }).join('、') : esc(p.in) + '〜' + esc(p.out || '―')) +
+      (p.out ? '　勤務 ' + hmText(p.workMin) + '（休憩 ' + p.breakMin + '分）' : '') : (date > today ? 'これからの日' : date === today ? 'まだ出勤していません' : '打刻なし')) + '</span></div>';
+  if (p.warn && p.warn.length) h += '<div class="warn">⚠ ' + esc(p.warn.join('・')) + '</div>';
+  if (p.items.length) h += '<div class="note">指示の確認：' + (p.confirmed ? '✓ ' + esc(p.confirmed) : 'まだ') + '</div>';
+  var prog = p.report ? p.report.progress.slice() : [];
+  p.items.forEach(function (it, k) {
+    // 報告は、同じ作業名で上から順に結びつける
+    var pi = -1;
+    // 従業員の画面は、自由に書いた指示を文の1行目の名前で報告する
+    var key = it.name || (it.text || '').split('\n')[0];
+    prog.forEach(function (x, xi) { if (pi < 0 && x && x.name === key) pi = xi; });
+    var rp = pi >= 0 ? prog[pi] : null; if (pi >= 0) prog[pi] = null;
+    var st = rp ? (rp.steps && rp.steps.length ? '' : (rp.status || '未回答')) : (p.report || p.out) ? '報告なし' : (!p.in && date < today) ? '出勤なし' : 'まだ';
+    h += '<div class="logI"><b>' + (k + 1) + '.</b> ' + esc(it.name || it.text.split('\n')[0] || '自由に書いた指示') + (it.place ? ' <span class="note">' + esc(it.place) + '</span>' : '') +
+      (st ? '　<span class="r' + (st === 'できなかった' || st === '未回答' || st === '報告なし' ? ' no' : '') + '"' + (st === '出勤なし' || st === 'まだ' ? ' style="color:#7a8691"' : '') + '>' + esc(st) + '</span>' : '') +
+      (it.steps && it.steps.length && !(rp && rp.steps && rp.steps.length) ? '<br><span class="note">工程：' + esc(it.steps.join('・')) + '</span>' : '') +
+      (it.text && it.name ? '<br><span class="note">' + esc(it.text) + '</span>' : '') +
+      (rp && rp.steps && rp.steps.length ? rp.steps.map(function (s) { return '<br>　・' + esc(s.name) + '　<span class="r' + (s.status === 'できなかった' || !s.status ? ' no' : '') + '">' + esc(s.status || '未回答') + '</span>'; }).join('') : '') +
+      (rp && rp.note ? '<br><span class="note">ひとこと：' + esc(rp.note) + '</span>' : '') + '</div>';
+  });
+  // 指示書を直したあとなどで、指示にない報告
+  prog.filter(Boolean).forEach(function (x) {
+    h += '<div class="logI note">（報告だけ）' + esc(x.name) + '　' + (x.steps && x.steps.length ? x.steps.map(function (s) { return esc(s.name) + '：' + esc(s.status || '未回答'); }).join('、') : esc(x.status || '未回答')) + '</div>';
+  });
+  if (p.report) {
+    var r = p.report;
+    if (r.checks.length) h += '<div class="logI">' + r.checks.map(function (x) { return (x.done ? '✓ ' : '<span class="warn">✗ ') + esc(x.name) + (x.done ? '' : '</span>'); }).join('　') + '</div>';
+    if (r.work) h += '<div class="itext" style="background:#f6f9fb;border-radius:8px;padding:6px 10px;margin-top:6px">' + esc(r.work) + '</div>';
+  }
+  return h + '</div>';
+}
+function renderLog() {
+  var r = logData;
+  $('logNote').textContent = jpDate(r.from) + '〜' + jpDate(r.to) + (r.name ? '・' + r.name + 'さん' : '・全員') + '。指示書を保存した日と、打刻・報告がある日を出します（保存していない日は自動の下書き）。';
+  if (!r.days.length) { $('logBody').innerHTML = '<div class="card note">この期間の指示と報告はありません。</div>'; return; }
+  var h = '';
+  if (logView === 'day') {
+    h = r.days.slice().reverse().map(function (d) {
+      return '<div class="card"><h3 style="margin:0">' + jpDate(d.date) + (d.saved ? '' : '　<span class="note">指示書なし（自動の下書き）</span>') + '</h3>' +
+        (d.people.length ? d.people.map(function (p) { return logPersonHtml(p, d.date, esc(p.name) + (p.test ? ' <span class="note">試験用</span>' : '')); }).join('') : '<div class="note">出ている指示はありません。</div>') + '</div>';
+    }).join('');
+  } else {
+    var names = [];
+    r.days.forEach(function (d) { d.people.forEach(function (p) { if (names.indexOf(p.name) < 0) names.push(p.name); }); });
+    h = names.map(function (n) {
+      return '<div class="card"><h3 style="margin:0">' + esc(n) + '</h3>' + r.days.slice().reverse().map(function (d) {
+        var p = d.people.filter(function (x) { return x.name === n; })[0];
+        return p ? logPersonHtml(p, d.date, jpDate(d.date) + (d.saved ? '' : ' <span class="note">自動の下書き</span>')) : '';
+      }).join('') + '</div>';
+    }).join('');
+  }
+  $('logBody').innerHTML = h;
+}
+
 // ---- 月の集計 ----
 function defaultMonth() {
   var t = base.today, c = Number(base.settings.closing);
@@ -1402,18 +1635,18 @@ function loadMonth(month) {
 }
 $('monthInput').addEventListener('change', function () { if ($('monthInput').value) loadMonth($('monthInput').value); });
 function renderMonth(r) {
-  $('monthNote').textContent = jpDate(r.from) + '〜' + jpDate(r.to) + 'の集計です（休憩を除いた勤務時間。1分単位）。';
+  $('monthNote').textContent = jpDate(r.from) + '〜' + jpDate(r.to) + 'の集計です（休憩を除いた勤務時間。1分単位）。「4時間以上」は、休憩を除いた1日の勤務時間が4時間ちょうど以上の日です（2回出勤した日は足した時間で見ます）。';
   $('monthPeople').innerHTML = r.people.map(function (p) {
     var h = '<div class="card"><div class="meHead"><span class="nm" style="font-size:20px">' + esc(p.name) + (p.test ? ' <span class="note">試験用</span>' : '') + (!p.active ? ' <span class="note">（退社）</span>' : '') + '</span>' +
-      '<span class="sum">' + hmText(p.totalMin) + '</span></div><div class="times">出勤 ' + p.days.length + '日・休憩の合計 ' + hmText(p.breakMin) + '</div>';
-    if (p.days.length) h += '<div class="wrap"><table><thead><tr><th>日付</th><th class="n">出勤</th><th class="n">退勤</th><th class="n">休憩</th><th class="n">勤務</th></tr></thead><tbody>' + p.days.map(function (d) {
+      '<span class="sum">' + hmText(p.totalMin) + '</span></div><div class="times">出勤 ' + p.days.length + '日（うち4時間以上 <b>' + (p.days4 || 0) + '日</b>）・休憩の合計 ' + hmText(p.breakMin) + '</div>';
+    if (p.days.length) h += '<div class="wrap"><table><thead><tr><th>日付</th><th class="n">出勤</th><th class="n">退勤</th><th class="n">休憩</th><th class="n">勤務</th><th class="n">4時間<br>以上</th></tr></thead><tbody>' + p.days.map(function (d) {
       // 1日に2回以上出勤した日は、出勤〜退勤の組を1回ずつ並べる（あいだの時間は勤務にも休憩にも入らない）
       var segs = d.segs && d.segs.length > 1 ? d.segs : null;
       var inC = segs ? segs.map(function (s, k) { return (k + 1) + '回目 ' + esc(s.in || '―'); }).join('<br>') : esc(d.in || '―');
       var outC = segs ? segs.map(function (s) { return esc(s.out || '―'); }).join('<br>') : esc(d.out || '―');
       return '<tr><td><a href="#" data-goday="' + d.date + '">' + jpDate(d.date) + '</a>' + (d.warn.length ? '<br><span class="warn">' + esc(d.warn.join('・')) + '</span>' : '') +
         (segs ? '<br><span class="note">' + segs.length + '回出勤（あいだの時間は勤務に入りません）</span>' : '') + '</td>' +
-        '<td class="n">' + inC + '</td><td class="n">' + outC + '</td><td class="n">' + d.breakMin + '分</td><td class="n"><b>' + hmShort(d.workMin) + '</b></td></tr>';
+        '<td class="n">' + inC + '</td><td class="n">' + outC + '</td><td class="n">' + d.breakMin + '分</td><td class="n"><b>' + hmShort(d.workMin) + '</b></td><td class="n">' + (d.workMin >= 240 ? '○' : '') + '</td></tr>';
     }).join('') + '</tbody></table></div>';
     return h + '</div>';
   }).join('') || '<div class="card note">この期間の記録はありません。</div>';
