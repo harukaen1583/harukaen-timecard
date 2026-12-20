@@ -1155,14 +1155,11 @@ function varByName(n) { return (base.varieties || []).filter(function (v) { retu
 function varHouses(v) { var hs = []; (v ? v.places : []).forEach(function (p) { if (hs.indexOf(p.h) < 0) hs.push(p.h); }); return hs; }
 // 場所のデータ → 読める文（GAS の placeText_ と同じ）
 function placeText(places) {
-  var head = [], order = [], parts = {};
+  var head = [], order = [], parts = {}, vorder = [], vh = {};
   places.forEach(function (p) {
     if (p.k === 'var') {
-      var v = varByName(p.v), ps = v ? v.places : [];
-      if (p.h) ps = ps.filter(function (x) { return x.h === p.h; });
-      var inner = ps.length ? placeText(ps) : '';
-      var vs = (p.h && !inner ? p.h + 'の' : '') + p.v + (inner ? '（' + inner + '）' : '');
-      if (head.indexOf(vs) < 0) head.push(vs);
+      if (!vh[p.v]) { vh[p.v] = []; vorder.push(p.v); }
+      vh[p.v].push(p.h || '');
       return;
     }
     if (!parts[p.h]) { parts[p.h] = []; order.push(p.h); }
@@ -1173,6 +1170,15 @@ function placeText(places) {
     else if (p.k === 'bed') s = p.s ? range(p.s === 'S' ? '南' : '北') : 'ベッド' + range('');
     else if (p.k === 'aisle') s = range(p.s || '通');
     if (s && parts[p.h].indexOf(s) < 0) parts[p.h].push(s);
+  });
+  // 品種は先に出す。ハウスを選んでいればそのハウスだけ（何棟でも）。ハウス全体だけなら「全体」は書かずハウスの名前だけ（GAS と同じ）
+  vorder.forEach(function (vn) {
+    var hs = vh[vn].indexOf('') >= 0 ? [] : vh[vn];
+    var v = varByName(vn), ps = v ? v.places : [];
+    if (hs.length) ps = ps.filter(function (x) { return hs.indexOf(x.h) >= 0; });
+    var inner = !ps.length ? '' : ps.every(function (x) { return x.k === 'all'; }) ? ps.map(function (x) { return x.h; }).filter(function (x, k, a) { return a.indexOf(x) === k; }).join('・') : placeText(ps);
+    var vs = (hs.length && !inner ? hs.join('・') + 'の' : '') + vn + (inner ? '（' + inner + '）' : '');
+    if (head.indexOf(vs) < 0) head.push(vs);
   });
   return head.concat(order.map(function (h) { return h + ' ' + parts[h].join('・'); })).join('、');
 }
@@ -1344,10 +1350,16 @@ function placeEdHtml(it, i) {
       var on = vsel.some(function (x) { return x.p.v === v.name; });
       return '<button type="button" data-pv="' + esc(v.name) + '"' + (on ? ' class="von"' : '') + '>' + esc(v.name) + '</button>';
     }).join('') + '</div>';
-    if (vsel.length) h += '<div class="vbox">' + vsel.map(function (x) {
-      var v = varByName(x.p.v), hs = varHouses(v);
-      return '<div class="vrow"><span>' + esc(placeText([{h: '', k: 'var', v: x.p.v}])) + (v && v.places.length ? '' : '<span class="note">（場所がまだ入っていません）</span>') + '</span>' +
-        (hs.length >= 2 ? '<select data-pvh="' + x.pi + '"><option value="">すべてのハウス</option>' + hs.map(function (hn) { return '<option value="' + esc(hn) + '"' + (x.p.h === hn ? ' selected' : '') + '>' + esc(hn) + 'だけ</option>'; }).join('') + '</select>' : '') +
+    // 品種ごとに1行。2つ以上のハウスにある品種は、ハウスを何棟でも選べる（選ばないと、その品種があるハウス全部）
+    var vnames = [];
+    vsel.forEach(function (x) { if (vnames.indexOf(x.p.v) < 0) vnames.push(x.p.v); });
+    if (vnames.length) h += '<div class="vbox">' + vnames.map(function (vn) {
+      var v = varByName(vn), hs = varHouses(v);
+      var picked = vsel.filter(function (x) { return x.p.v === vn && x.p.h; }).map(function (x) { return x.p.h; });
+      var ps = vsel.filter(function (x) { return x.p.v === vn; }).map(function (x) { return x.p; });
+      return '<div class="vrow"><span>' + esc(placeText(ps)) + (v && v.places.length ? '' : '<span class="note">（場所がまだ入っていません）</span>') + '</span>' +
+        (hs.length >= 2 ? '<div class="hbtns vh">' + hs.map(function (hn) { return '<button type="button" data-pvv="' + esc(vn) + '" data-pvh="' + esc(hn) + '"' + (picked.indexOf(hn) >= 0 ? ' class="on"' : '') + '>' + esc(hn) + '</button>'; }).join('') + '</div>' +
+          (picked.length ? '' : '<div class="note">ハウスを選んでください（選ばないと ' + esc(hs.join('・')) + ' の全部）</div>') : '') +
         '</div>';
     }).join('') + '</div>';
   }
@@ -1393,8 +1405,7 @@ $('instItems').addEventListener('change', function (e) {
   var box = e.target.closest('[data-i]');
   if (!box) return;
   var it = instItems[Number(box.dataset.i)];
-  if (e.target.dataset.pvh !== undefined) { it.places[Number(e.target.dataset.pvh)].h = e.target.value; instDirty = true; renderInst(); }
-  else if (e.target.dataset.step !== undefined) {
+  if (e.target.dataset.step !== undefined) {
     var k = e.target.dataset.step, t = tplById(it.templateId);
     var on = it.steps.filter(function (x) { return x !== k; });
     if (e.target.checked) on.push(k);
@@ -1416,6 +1427,25 @@ $('instItems').addEventListener('click', function (e) {
     var vn = b.dataset.pv, hadV = it.places.some(function (p) { return p.k === 'var' && p.v === vn; });
     if (hadV) it.places = it.places.filter(function (p) { return !(p.k === 'var' && p.v === vn); });
     else { it.places.push({h: '', k: 'var', v: vn}); it.placeText = ''; }
+  }
+  else if (b.dataset.pvv) {
+    // 品種のハウスのボタン：何棟でも。全部外すと「その品種があるハウス全部」に戻る
+    var pv = b.dataset.pvv, ph = b.dataset.pvh;
+    var at = -1;
+    it.places.forEach(function (p, k) { if (p.k === 'var' && p.v === pv && at < 0) at = k; });
+    var has = it.places.some(function (p) { return p.k === 'var' && p.v === pv && p.h === ph; });
+    var rest = it.places.filter(function (p) { return !(p.k === 'var' && p.v === pv); });
+    var hs2 = it.places.filter(function (p) { return p.k === 'var' && p.v === pv && p.h; }).map(function (p) { return p.h; });
+    hs2 = has ? hs2.filter(function (x) { return x !== ph; }) : hs2.concat([ph]);
+    // ハウスは品種の場所の順に並べる
+    var order2 = varHouses(varByName(pv));
+    hs2.sort(function (a, c) { return order2.indexOf(a) - order2.indexOf(c); });
+    var mine2 = hs2.length ? hs2.map(function (x) { return {h: x, k: 'var', v: pv}; }) : [{h: '', k: 'var', v: pv}];
+    if (at < 0) at = rest.length;
+    // 品種の順を変えないよう、もとの位置に戻す
+    var before = it.places.slice(0, at).filter(function (p) { return !(p.k === 'var' && p.v === pv); }).length;
+    rest.splice.apply(rest, [before, 0].concat(mine2));
+    it.places = rest; it.placeText = '';
   }
   else if (b.dataset.mv) {
     // 名前のタブでは、見えている指示どうしで入れかえる
