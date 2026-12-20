@@ -1791,7 +1791,8 @@ function boardHtml(people) {
           var t = it.tid ? tplById(it.tid) : null;
           var all = t && t.steps.length && it.steps.length >= t.steps.length;
           return (via ? '<div class="bv">' + esc(via) + '</div>' : '') +
-            (it.place ? '<div class="bp">📍 ' + esc(it.place) + '</div>' : '') +
+            // 「全体」は書かない（ハウスの名前だけで分かる。本人 2026-12-20）
+            (it.place ? '<div class="bp">場所：' + esc(String(it.place).replace(/\s*全体/g, '')) + '</div>' : '') +
             (it.steps && it.steps.length ? '<div class="bs">' + (all ? '工程：全部' : esc(it.steps.join('・'))) + '</div>' : '') +
             (it.rep ? '<span class="br' + (/できなかった|未回答|報告なし/.test(it.rep) ? ' no' : '') + '">' + esc(it.rep) + '</span>' : '');
         }).join('<hr style="border:0;border-top:1px dashed #d5dde3;margin:4px 0">') + '</td>';
