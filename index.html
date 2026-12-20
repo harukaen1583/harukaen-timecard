@@ -346,7 +346,7 @@ td.n,th.n{text-align:center;white-space:nowrap}
         <input type="text" id="outSnapNote" placeholder="写真のひとこと（あれば）" maxlength="300">
         <div class="row"><button class="sub" type="button" id="outSnapRetake">撮り直す</button><button class="sub" type="button" id="outSnapDrop">写真をやめる</button></div></div>
     </div>
-    <button class="primary" id="outBtn" type="button">退勤する</button>
+    <button class="primary" id="outBtn" type="button">報告して退勤する</button>
     <button class="sub" id="outBack" type="button">まだ退勤しない（戻る）</button>
     <div class="status err" id="outStatus" role="status" aria-live="polite"></div>
   </div>
@@ -746,8 +746,8 @@ function renderMe() {
   var punchBreak = me.breakMode !== '退勤のときに入れる';
   var acts = {
     '出勤前': '<button class="act a-in" type="button" data-act="出勤">出勤</button>',
-    '勤務中': (punchBreak ? '<button class="act a-bs" type="button" data-act="休憩開始">休憩開始</button>' : '') + '<button class="act a-out" type="button" data-act="退勤">退勤</button>' + SNAP_BTN,
-    '休憩中': '<button class="act a-be" type="button" data-act="休憩終了">休憩終了</button><button class="act a-out" type="button" data-act="退勤">退勤</button>' + SNAP_BTN,
+    '勤務中': (punchBreak ? '<button class="act a-bs" type="button" data-act="休憩開始">休憩開始</button>' : '') + '<button class="act a-out" type="button" data-act="退勤">退勤の報告へ →</button>' + SNAP_BTN,
+    '休憩中': '<button class="act a-be" type="button" data-act="休憩終了">休憩終了</button><button class="act a-out" type="button" data-act="退勤">退勤の報告へ →</button>' + SNAP_BTN,
     '退勤済み': '<div class="note">今日はもう退勤しています。打刻をまちがえたときは、管理者に伝えてください。</div>'
   };
   $('meActs').innerHTML = acts[me.state] || '';
@@ -914,7 +914,9 @@ function openOut() {
   $('outWorkBox').style.display = simple ? 'none' : '';
   $('outSnapBox').style.display = simple ? 'none' : '';
   clearOutSnap();
-  $('outNote').textContent = simple ? (me.askBreak ? '今日の休憩時間を選んでから退勤します。' : '「退勤する」を押してください。') : '今日の仕事を報告してから退勤します。';
+  // 指示書を使わないとき（休憩時間だけ）は、ボタンは「退勤する」
+  $('outBtn').textContent = simple ? '退勤する' : '報告して退勤する';
+  $('outNote').textContent = simple ? (me.askBreak ? '今日の休憩時間を選んでから「退勤する」を押してください。' : '「退勤する」を押してください。') : '今日の仕事を報告してから退勤します。一番下の「報告して退勤する」を押すと退勤になります。';
   // 休憩時間（退勤のときに入れる形で、今日は休憩を打刻していないとき）
   outBrk = null;
   $('outBrkCard').style.display = me.askBreak ? '' : 'none';
