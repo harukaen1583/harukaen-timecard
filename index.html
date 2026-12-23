@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<!-- 春香園 タイムカード 2026-12-14 版 -->
+<!-- 春香園 タイムカード 2026-12-23 版 -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>春香園 タイムカード</title>
 <meta name="theme-color" content="#1f5a8a">
@@ -61,6 +61,20 @@ button{cursor:pointer}button:disabled{opacity:.55}
 .act.a-snap{background:#fff;color:#1f5a8a;border:2px solid #1f5a8a;padding:14px 10px;font-size:21px}
 .snapBox{margin-top:12px;padding:12px;border:2px solid #1f5a8a;border-radius:12px;background:#f6f9fb}
 .snapBox img{display:block;max-width:100%;max-height:300px;margin:0 auto 8px;border-radius:8px}
+/* 病害虫の報告・お客さんの声 */
+.pestF{border:2px solid #d9b48a;border-radius:12px;padding:10px 12px;margin-top:10px;background:#fffaf3}
+.pestF>label{margin:10px 0 0;font-size:16px}
+.pestF .shot{display:block;max-width:100%;max-height:220px;border-radius:8px;margin-top:8px}
+.ans{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.ans button{padding:14px 4px;font-size:18px;font-weight:800;border:2px solid #c9d4dd;border-radius:10px;background:#fff;color:#1f2a33}
+.ans button.on{background:#1f5a8a;border-color:#1f5a8a;color:#fff}
+.voiceQ{font-size:19px;font-weight:800;line-height:1.5}
+.sentList{background:#f6f9fb;border-radius:9px;padding:8px 10px;margin-top:8px;font-size:15px;line-height:1.6}
+.pestA{border:2px solid #b42318;border-left-width:8px;background:#fff4f2;border-radius:12px;padding:10px 12px;margin-top:10px}
+.pestA.seen{border-color:#d4a017;background:#fffbea}
+.pestA.ok{border-color:#c9d4dd;background:#fff}
+.pestA .k{font-size:19px;font-weight:800}
+.snapThumbs .sn.memo{width:auto;max-width:260px;text-align:left;font-size:14px;color:#1f2a33;border:1px solid #d5dde3;border-radius:8px;padding:6px 8px;background:#fff}
 .snapThumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .snapThumbs .sn{width:96px;font-size:12px;color:#5b6872;text-align:center}
 .snapThumbs .sn img,.snapThumbs .sn .ph{width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #d5dde3;background:#eef2f5;display:block;cursor:pointer}
@@ -297,11 +311,20 @@ td.n,th.n{text-align:center;white-space:nowrap}
     <div class="meHead"><span class="nm" id="meName"></span><span class="chip" id="meState"></span></div>
     <div class="times" id="meTimes"></div>
     <div class="acts" id="meActs"></div>
-    <!-- 写真で報告（業務中）。撮ったら見本とひとことを出して「送る」 -->
+    <!-- メモ・写真で報告（業務中）。メモだけ・写真だけ・両方のどれでも送れる -->
     <div class="snapBox" id="snapBox" style="display:none">
-      <img id="snapPrev" alt="撮った写真">
-      <input type="text" id="snapNote" placeholder="ひとこと（あれば）例：3番の北5に病気の株" maxlength="300">
-      <div class="row"><button class="sub" type="button" id="snapCancel">やめる</button><button class="primary" type="button" id="snapSend">この写真を送る</button></div>
+      <h3>メモ・写真で報告</h3>
+      <div class="note">メモだけ、写真だけでも送れます。</div>
+      <textarea id="snapNote" placeholder="例：3番の入口の戸が閉まりにくい" maxlength="300" style="margin-top:8px"></textarea>
+      <img id="snapPrev" alt="撮った写真" style="margin-top:8px">
+      <button class="sub" type="button" id="snapShot">📷 写真を撮る</button>
+      <div class="row"><button class="sub" type="button" id="snapCancel">やめる</button><button class="primary" type="button" id="snapSend">送る</button></div>
+    </div>
+    <!-- 病害虫を見つけた（業務中） -->
+    <div class="snapBox" id="mePestBox" style="display:none">
+      <h3>病害虫を見つけた</h3>
+      <div id="mePestForm"></div>
+      <div class="row"><button class="sub" type="button" id="mePestCancel">やめる</button><button class="primary" type="button" id="mePestSend">送る</button></div>
     </div>
     <div class="note" id="meSnaps"></div>
     <div class="status" id="meStatus" role="status" aria-live="polite"></div>
@@ -330,6 +353,18 @@ td.n,th.n{text-align:center;white-space:nowrap}
   <div class="card" id="outProgCard">
     <h2>指示の進み具合</h2>
     <div id="outProg"></div>
+  </div>
+  <!-- 病害虫：手入れ・収穫を「終わった」「途中まで」にした人だけに聞く -->
+  <div class="card" id="outPestCard" style="display:none">
+    <h2>病害虫</h2>
+    <div class="voiceQ">今日、病害虫を見ましたか？</div>
+    <div id="outPest"></div>
+  </div>
+  <!-- お客さんの声：指示書で「聞く」にした日だけ -->
+  <div class="card" id="outVoiceCard" style="display:none">
+    <h2>お客さんの声</h2>
+    <div class="voiceQ" id="outVoiceQ"></div>
+    <div id="outVoice"></div>
   </div>
   <div class="card" id="outChkCard">
     <h2>片付け・掃除のチェック</h2>
@@ -397,6 +432,8 @@ td.n,th.n{text-align:center;white-space:nowrap}
     <div class="status" id="adminStatus" role="status" aria-live="polite"></div>
 
     <div class="atab" id="t-today">
+      <div class="card"><div class="edTop"><h2 style="margin:0">病害虫の報告</h2><button class="sub sm" type="button" id="pestAllBtn" style="margin:0">これまでの病害虫の報告</button></div>
+        <div id="pestOpen"></div><div id="pestAll" style="display:none"></div></div>
       <div class="card"><h2>指示の早見表</h2>
         <div class="row"><div><label for="bdDate">日付</label><input id="bdDate" type="date"></div>
           <div><label>&nbsp;</label><div class="mini" style="gap:8px"><button type="button" id="bdToday">今日</button><button type="button" id="bdTomorrow">明日</button></div></div></div>
@@ -414,6 +451,7 @@ td.n,th.n{text-align:center;white-space:nowrap}
         <div class="row"><div><label for="instDate">日付</label><input id="instDate" type="date"></div>
           <div><label>&nbsp;</label><div class="mini" style="gap:8px"><button type="button" id="instToday">今日</button><button type="button" id="instTomorrow">明日</button></div></div></div>
         <div class="infoEd" id="instInfo" style="display:none"></div>
+        <div class="infoEd" id="instVoice" style="border-color:#b9cfe0;background:#f7fbfe"></div>
         <div class="dayState" id="instState"></div>
         <div class="tabs" id="instWho"></div>
         <div class="note" id="instWhoNote"></div>
@@ -529,6 +567,10 @@ td.n,th.n{text-align:center;white-space:nowrap}
         <h2>お客さんのシーズン</h2>
         <div class="row"><div><label>始まり</label><div class="row"><select id="ssM"></select><select id="ssD"></select></div></div>
           <div><label>終わり</label><div class="row"><select id="seM"></select><select id="seD"></select></div></div></div>
+        <h2 style="margin-top:18px">「疫病・炭疽病」を出す期間</h2>
+        <div class="note">病害虫の報告の種類に「疫病・炭疽病」を出す期間です（育苗期から定植前まで）。</div>
+        <div class="row"><div><label>始まり</label><div class="row"><select id="psM"></select><select id="psD"></select></div></div>
+          <div><label>終わり</label><div class="row"><select id="peM"></select><select id="peD"></select></div></div></div>
         <h2 style="margin-top:18px">締め日</h2>
         <div class="note">月の集計の区切りです。</div>
         <select id="closing"></select>
@@ -633,11 +675,12 @@ function show(name) {
 }
 function resetIdle() {
   clearTimeout(idleTimer);
-  var ms = curScreen === 'admin' ? 10 * 60000 : (curScreen === 'pin' || curScreen === 'me' || curScreen === 'out') ? 60000 : curScreen === 'done' ? 6000 : 0;
+  // 退勤の報告は、1分で戻さずに3分で自動の退勤にする（outTick）。指示書を使わない設定のときだけ、今までどおり1分で戻る
+  var ms = curScreen === 'admin' ? 10 * 60000 : (curScreen === 'pin' || curScreen === 'me' || (curScreen === 'out' && !outLimit)) ? 60000 : curScreen === 'done' ? (doneLong ? 20000 : 6000) : 0;
   if (ms) idleTimer = setTimeout(idleFire, ms);
 }
 // カメラを開いているあいだ（5分まで）は、名前の一覧に戻さない
-var camAt = 0;
+var camAt = 0, outLimit = false, doneLong = false;
 function idleFire() { if (Date.now() - camAt < 5 * 60000) { resetIdle(); return; } goHome(); }
 ['click', 'touchstart', 'keydown', 'scroll', 'input'].forEach(function (ev) { document.addEventListener(ev, resetIdle, {passive: true, capture: true}); });
 document.addEventListener('click', function (e) { if (e.target.closest('[data-home]')) goHome(); });
@@ -746,13 +789,17 @@ function renderMe() {
   var punchBreak = me.breakMode !== '退勤のときに入れる';
   var acts = {
     '出勤前': '<button class="act a-in" type="button" data-act="出勤">出勤</button>',
-    '勤務中': (punchBreak ? '<button class="act a-bs" type="button" data-act="休憩開始">休憩開始</button>' : '') + '<button class="act a-out" type="button" data-act="退勤">退勤の報告へ →</button>' + SNAP_BTN,
-    '休憩中': '<button class="act a-be" type="button" data-act="休憩終了">休憩終了</button><button class="act a-out" type="button" data-act="退勤">退勤の報告へ →</button>' + SNAP_BTN,
+    '勤務中': (punchBreak ? '<button class="act a-bs" type="button" data-act="休憩開始">休憩開始</button>' : '') + '<button class="act a-out" type="button" data-act="退勤">退勤の報告へ →</button>' + PEST_BTN + SNAP_BTN,
+    '休憩中': '<button class="act a-be" type="button" data-act="休憩終了">休憩終了</button><button class="act a-out" type="button" data-act="退勤">退勤の報告へ →</button>' + PEST_BTN + SNAP_BTN,
     '退勤済み': '<div class="note">今日はもう退勤しています。打刻をまちがえたときは、管理者に伝えてください。</div>'
   };
   $('meActs').innerHTML = acts[me.state] || '';
-  $('snapBox').style.display = 'none';
-  $('meSnaps').textContent = me.snaps && me.snaps.length ? '今日送った写真：' + me.snaps.length + '枚（' + me.snaps.join('、') + '）' : '';
+  $('snapBox').style.display = 'none'; $('mePestBox').style.display = 'none';
+  var sent = [];
+  if (me.snaps && me.snaps.length) sent.push('今日送ったメモ・写真：' + me.snaps.length + '件（' + me.snaps.join('、') + '）');
+  var myPests = (me.ask && me.ask.pests) || [];
+  if (myPests.length) sent.push('今日送った病害虫の報告：' + myPests.map(function (x) { return x.kind + '（' + x.time + '）'; }).join('、'));
+  $('meSnaps').innerHTML = sent.map(esc).join('<br>');
   // 指示書を使わない設定のときは、指示の欄を出さない（打刻だけ）
   $('instCard').style.display = me.state === '出勤前' || me.instOff ? 'none' : '';
   $('meInfo').innerHTML = infoHtml(me.info);
@@ -837,7 +884,8 @@ $('meActs').addEventListener('click', function (e) {
   if (!b) return;
   var act = b.dataset.act;
   if (act === '退勤') { openOut(); return; }
-  if (act === '写真') { openCamera('me'); return; }
+  if (act === '写真') { openSnapBox(); return; }
+  if (act === '病害虫') { openMePest(); return; }
   api('punch', {name: who, pin: pin, type: act}).then(function (r) {
     me = r.person;
     if (act === '出勤' && me.instOff) done(r.message + '。\n今日もよろしくお願いします。');
@@ -852,37 +900,114 @@ $('meConfirm').addEventListener('click', function (e) {
   api('confirm', {name: who, pin: pin}).then(function (r) { me = r.person; done('今日もよろしくお願いします。'); },
     function (e) { setMsg('meStatus', e.message, true); });
 });
-function done(msg) { $('doneMsg').textContent = msg; show('done'); }
+function done(msg, long) { $('doneMsg').textContent = msg; doneLong = !!long; show('done'); }
 
-// ---- 写真で報告（本人の決定 2026-12-20：業務中と退勤のとき、1回1枚、ひとことは任意） ----
-var SNAP_BTN = '<button class="act a-snap" type="button" data-act="写真">📷 写真で報告</button>';
-var camFor = '', meSnap = null, outSnap = null;
-function openCamera(forWhat) { camFor = forWhat; camAt = Date.now(); $('snapFile').value = ''; $('snapFile').click(); }
+// ---- メモ・写真で報告（本人の決定 2026-12-20：業務中と退勤のとき、1回1枚。2026-12-23：メモだけでも送れる） ----
+var SNAP_BTN = '<button class="act a-snap" type="button" data-act="写真">📷 メモ・写真で報告</button>';
+var PEST_BTN = '<button class="act a-snap" type="button" data-act="病害虫">🐛 病害虫を見つけた</button>';
+var meSnap = null, outSnap = null;
+// 撮った写真を渡す先（画像のデータを受け取る関数）と、うまくいかないときの表示先
+var camPut = null, camErr = 'meStatus';
+function openCamera(put, errId) { outTick(); camPut = put; camErr = errId; camAt = Date.now(); $('snapFile').value = ''; $('snapFile').click(); }
+function camEnd() { outTick(); camAt = 0; resetIdle(); }
+$('snapFile').addEventListener('cancel', camEnd);
 $('snapFile').addEventListener('change', function () {
-  var f = $('snapFile').files[0];
-  camAt = 0; resetIdle();
+  var f = $('snapFile').files[0], put = camPut, err = camErr;
+  camEnd();
   if (!f) return;
-  resizeImage(f).then(function (url) {
-    if (camFor === 'me') {
-      meSnap = url; $('snapPrev').src = url; $('snapNote').value = ''; $('snapBox').style.display = '';
-      setMsg('meStatus', '写真を確かめて「この写真を送る」を押してください。');
-      $('snapBox').scrollIntoView({behavior: 'smooth', block: 'center'});
-    } else {
-      outSnap = url; $('outSnapPrev').src = url; $('outSnapPrevBox').style.display = ''; $('outSnapBtn').style.display = 'none';
-    }
-  }, function (e) { setMsg(camFor === 'me' ? 'meStatus' : 'outStatus', e.message, true); });
+  resizeImage(f).then(function (url) { if (put) put(url); }, function (e) { setMsg(err, e.message, true); });
 });
-$('snapCancel').addEventListener('click', function () { meSnap = null; $('snapBox').style.display = 'none'; setMsg('meStatus', ''); });
+function photoData(url) { return url ? {data: url.split(',')[1], mime: 'image/jpeg'} : null; }
+function setMeSnap(url) {
+  meSnap = url;
+  $('snapPrev').style.display = url ? '' : 'none';
+  if (url) $('snapPrev').src = url; else $('snapPrev').removeAttribute('src');
+  $('snapShot').textContent = url ? '📷 撮り直す' : '📷 写真を撮る';
+}
+function openSnapBox() {
+  $('mePestBox').style.display = 'none';
+  $('snapNote').value = ''; setMeSnap(null); setMsg('meStatus', '');
+  $('snapBox').style.display = '';
+  $('snapBox').scrollIntoView({behavior: 'smooth', block: 'center'});
+}
+$('snapShot').addEventListener('click', function () { openCamera(setMeSnap, 'meStatus'); });
+$('snapCancel').addEventListener('click', function () { setMeSnap(null); $('snapBox').style.display = 'none'; setMsg('meStatus', ''); });
 $('snapSend').addEventListener('click', function () {
-  if (!meSnap) return;
-  var btn = $('snapSend'); btn.disabled = true;
-  setMsg('meStatus', '写真を送っています…');
-  api('sendSnap', {name: who, pin: pin, data: meSnap.split(',')[1], mime: 'image/jpeg', note: $('snapNote').value}).then(function (r) {
+  var note = $('snapNote').value.trim();
+  if (!meSnap && !note) { setMsg('meStatus', 'メモか写真のどちらかを入れてください。', true); return; }
+  var btn = $('snapSend'), d = photoData(meSnap) || {}; btn.disabled = true;
+  d.name = who; d.pin = pin; d.note = note;
+  setMsg('meStatus', '送っています…');
+  api('sendSnap', d).then(function (r) {
     btn.disabled = false; meSnap = null; me = r.person; renderMe(); setMsg('meStatus', '✓ ' + r.message);
   }, function (e) { btn.disabled = false; setMsg('meStatus', '送れませんでした：' + e.message, true); });
 });
-$('outSnapBtn').addEventListener('click', function () { openCamera('out'); });
-$('outSnapRetake').addEventListener('click', function () { openCamera('out'); });
+
+// ---- 病害虫の報告（本人の決定 2026-12-21〜23）。勤務中と退勤の報告で、同じ入力欄を使う ----
+function newPest() { return {kind: '', other: '', houses: [], degree: '', vars: [], memo: '', photo: ''}; }
+function chips(list, sel, attr) {
+  return '<div class="hbtns">' + list.map(function (v) { return '<button type="button" ' + attr + '="' + esc(v) + '"' + (sel.indexOf(v) >= 0 ? ' class="on"' : '') + '>' + esc(v) + '</button>'; }).join('') + '</div>';
+}
+function pestFormHtml(x, i) {
+  var a = me.ask || {};
+  return '<div class="pestF" data-pi="' + i + '"><label style="margin-top:0">種類</label>' + chips(a.pestKinds || [], [x.kind], 'data-pk') +
+    (x.kind === 'そのほか' ? '<input type="text" data-pin="other" value="' + esc(x.other) + '" maxlength="60" placeholder="見つけたもの" style="margin-top:8px">' : '') +
+    '<label>ハウス（何棟でも）</label>' + chips(a.pestHouses || [], x.houses, 'data-ph2') +
+    '<label>程度</label>' + chips(a.pestDegrees || [], [x.degree], 'data-pd') +
+    '<label>品種（分かれば）</label>' + chips(a.varNames || [], x.vars, 'data-pv') +
+    '<label>メモ・写真（あれば）</label><input type="text" data-pin="memo" value="' + esc(x.memo) + '" maxlength="300" placeholder="例：入口に近いベッドの葉の裏" style="margin-top:6px">' +
+    (x.photo ? '<img class="shot" src="' + x.photo + '" alt="撮った写真">' : '') +
+    '<button class="sub sm" type="button" data-pshot>' + (x.photo ? '📷 撮り直す' : '📷 写真を撮る') + '</button>' +
+    (x.photo ? ' <button class="sub sm" type="button" data-pnoshot>写真をやめる</button>' : '') + '</div>';
+}
+function flip(list, v) { var i = list.indexOf(v); if (i < 0) list.push(v); else list.splice(i, 1); }
+// 入力欄のボタン。getX(番号) で中身を取り、変わったら redraw。自分の分のボタンなら true
+function pestClick(e, getX, redraw, errId) {
+  var b = e.target.closest('button'), box = b && b.closest('[data-pi]');
+  if (!box) return false;
+  var x = getX(Number(box.dataset.pi)), d = b.dataset;
+  if (d.pk) x.kind = x.kind === d.pk ? '' : d.pk;
+  else if (d.ph2) flip(x.houses, d.ph2);
+  else if (d.pd) x.degree = x.degree === d.pd ? '' : d.pd;
+  else if (d.pv) flip(x.vars, d.pv);
+  else if (d.pshot !== undefined) { openCamera(function (url) { x.photo = url; redraw(); }, errId); return true; }
+  else if (d.pnoshot !== undefined) x.photo = '';
+  else return false;
+  redraw();
+  return true;
+}
+function pestInput(e, getX) { var k = e.target.dataset.pin, box = e.target.closest('[data-pi]'); if (k && box) getX(Number(box.dataset.pi))[k] = e.target.value; }
+// 足りないところ（なければ空）
+function pestLack(x) {
+  if (!x.kind) return '見つけた病害虫の種類を選んでください。';
+  if (x.kind === 'そのほか' && !x.other.trim()) return '「そのほか」は、見つけたものを書いてください。';
+  if (!x.houses.length) return '病害虫を見つけたハウスを選んでください。';
+  if (!x.degree) return '病害虫の程度（少し・あちこち・ひどい）を選んでください。';
+  return '';
+}
+function pestSend(x) { return {kind: x.kind, other: x.other, houses: x.houses, degree: x.degree, vars: x.vars, memo: x.memo, photo: photoData(x.photo)}; }
+var mePest = null;
+function drawMePest() { $('mePestForm').innerHTML = pestFormHtml(mePest, 0); }
+function openMePest() {
+  $('snapBox').style.display = 'none';
+  mePest = newPest(); drawMePest(); setMsg('meStatus', '');
+  $('mePestBox').style.display = '';
+  $('mePestBox').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+$('mePestForm').addEventListener('click', function (e) { pestClick(e, function () { return mePest; }, drawMePest, 'meStatus'); });
+$('mePestForm').addEventListener('input', function (e) { pestInput(e, function () { return mePest; }); });
+$('mePestCancel').addEventListener('click', function () { mePest = null; $('mePestBox').style.display = 'none'; setMsg('meStatus', ''); });
+$('mePestSend').addEventListener('click', function () {
+  var lack = pestLack(mePest), btn = $('mePestSend');
+  if (lack) { setMsg('meStatus', lack, true); return; }
+  btn.disabled = true; setMsg('meStatus', '送っています…');
+  api('sendPest', {name: who, pin: pin, pest: pestSend(mePest)}).then(function (r) {
+    btn.disabled = false; mePest = null; me = r.person; renderMe(); setMsg('meStatus', '✓ ' + r.message);
+  }, function (e) { btn.disabled = false; setMsg('meStatus', '送れませんでした：' + e.message, true); });
+});
+function setOutSnap(url) { outSnap = url; $('outSnapPrev').src = url; $('outSnapPrevBox').style.display = ''; $('outSnapBtn').style.display = 'none'; }
+$('outSnapBtn').addEventListener('click', function () { openCamera(setOutSnap, 'outStatus'); });
+$('outSnapRetake').addEventListener('click', function () { openCamera(setOutSnap, 'outStatus'); });
 $('outSnapDrop').addEventListener('click', function () { clearOutSnap(); });
 function clearOutSnap() { outSnap = null; $('outSnapPrevBox').style.display = 'none'; $('outSnapBtn').style.display = ''; $('outSnapNote').value = ''; }
 
@@ -892,7 +1017,7 @@ function openOut() {
   // 指示書を使わないときは休憩時間だけ。作業名だけのときは、進み具合と自由記入1つ（チェック項目・指示ごとのひとことはなし）
   var simple = me.instOff;
   outProg = simple ? [] : me.items.map(function (it) {
-    return {name: it.name || it.text.split('\n')[0], place: it.place || '', priority: it.priority, status: '', note: '',
+    return {name: it.name || it.text.split('\n')[0], place: it.place || '', priority: it.priority, status: '', note: '', askPest: it.askPest,
       rep: (it.repSteps || []).map(function (n) { return {name: n, status: ''}; }),
       steps: it.tpl ? it.tpl.steps.map(function (s) { return s.n || String(s.t || '').split('\n')[0]; }) : []};
   });
@@ -916,16 +1041,127 @@ function openOut() {
   clearOutSnap();
   // 指示書を使わないとき（休憩時間だけ）は、ボタンは「退勤する」
   $('outBtn').textContent = simple ? '退勤する' : '報告して退勤する';
-  $('outNote').textContent = simple ? (me.askBreak ? '今日の休憩時間を選んでから「退勤する」を押してください。' : '「退勤する」を押してください。') : '今日の仕事を報告してから退勤します。一番下の「報告して退勤する」を押すと退勤になります。';
+  $('outNote').textContent = simple ? (me.askBreak ? '今日の休憩時間を選んでから「退勤する」を押してください。' : '「退勤する」を押してください。') : '今日の仕事を報告してから退勤します。一番下の「報告して退勤する」を押すと退勤になります。3分たつと、自動で退勤になります。';
+  outPest = {answer: '', list: []}; drawOutPest();
+  outVoice = !simple && me.ask && me.ask.voice ? {q: me.ask.voice.q, type: me.ask.voice.type, answer: '', vars: [], memo: '', photo: ''} : null;
+  drawOutVoice();
   // 休憩時間（退勤のときに入れる形で、今日は休憩を打刻していないとき）
   outBrk = null;
   $('outBrkCard').style.display = me.askBreak ? '' : 'none';
   Array.prototype.forEach.call($('outBrk').children, function (x) { x.classList.remove('on'); });
   $('outBrkIn').style.display = 'none'; $('outBrkMin').value = '';
   setMsg('outStatus', '');
+  outLimit = !simple; outUsed = 0; outLast = Date.now(); outDue = 0; outSending = false; outTries = 0;
   show('out');
 }
 var outBrk = null;
+// ---- 退勤の報告の3分（本人の決定 2026-12-21。残り時間は出さない 2026-12-23） ----
+var OUT_MS = 3 * 60000, outUsed = 0, outLast = 0, outDue = 0, outSending = false, outTries = 0;
+// 前に見たときからの時間を足す。カメラを開いているあいだ（1回につき1分まで）と、送っているあいだは数えない
+function outTick() {
+  if (curScreen !== 'out' || !outLimit) return;
+  var now = Date.now(), d = now - outLast;
+  if (camAt) d -= Math.max(0, Math.min(now, camAt + 60000) - Math.max(outLast, camAt));
+  outLast = now;
+  if (outSending || outDue) return;
+  outUsed += Math.max(0, d);
+  // 端末が眠っていたときのために、ちょうど3分になった時刻を覚えておく（その時刻で退勤にする）
+  if (outUsed >= OUT_MS) { outDue = now - (outUsed - OUT_MS); outTries = 0; outAuto(); }
+}
+setInterval(outTick, 1000);
+function outData() {
+  var data = {name: who, pin: pin, progress: outProg.map(function (p) { return {name: p.name, place: p.place, priority: p.priority, status: p.status, note: p.note, steps: p.rep}; }),
+    checks: me.checks.map(function (c, i) { return {name: c, done: document.querySelector('[data-c="' + i + '"]').checked}; }), work: $('outWork').value};
+  if (outSnap) { data.snap = photoData(outSnap); data.snap.note = $('outSnapNote').value; }
+  if (outPestAsk()) data.pest = {asked: true, answer: outPest.answer, list: outPest.answer === 'yes' ? outPest.list.map(pestSend) : []};
+  if (outVoice) data.voice = {q: outVoice.q, type: outVoice.type, answer: outVoice.answer, vars: outVoice.answer === 'yes' ? outVoice.vars : [],
+    memo: outVoice.answer === 'yes' ? outVoice.memo : '', photo: outVoice.answer === 'yes' ? photoData(outVoice.photo) : null};
+  return data;
+}
+// 3分たったとき：そこまでの内容で退勤にする。電波が切れていたら、少し待ってもう一度だけ自動で送る
+function outAuto() {
+  if (outSending || curScreen !== 'out') return;
+  if ($('modal').classList.contains('on')) closeModal(null);
+  var data = outData(), due = outDue;
+  if (me.askBreak) { var b = outBreakMin(); if (typeof b === 'number') data.breakMin = b; }
+  data.auto = true; data.agoSec = Math.floor((Date.now() - due) / 1000);
+  outSending = true; outTries++;
+  setMsg('outStatus', '3分たったので、退勤にしています…');
+  api('clockOut', data).then(function (r) { outSending = false; me = r.person; done(r.message, true); }, function (e) {
+    outSending = false;
+    if (curScreen !== 'out' || outDue !== due) return;
+    if (outTries === 1) { setMsg('outStatus', '送れませんでした。もう一度送ります…', true); setTimeout(function () { if (outDue === due && outTries === 1) outAuto(); }, 5000); return; }
+    setMsg('outStatus', 'まだ退勤になっていません。「報告して退勤する」をもう一度押してください。\n（' + e.message + '）', true);
+    $('outStatus').scrollIntoView({behavior: 'smooth', block: 'center'});
+  });
+}
+// ---- 退勤の報告：病害虫 ----
+var outPest = {answer: '', list: []}, outVoice = null;
+// 手入れ・収穫を「終わった」「途中まで」にした人にだけ聞く（工程ごとの報告は、どれか1つでも）
+function outPestAsk() {
+  return outProg.some(function (p) { return p.askPest && (p.rep.length ? p.rep : [p]).some(function (x) { return x.status === '終わった' || x.status === '途中まで'; }); });
+}
+function drawOutPest() {
+  $('outPestCard').style.display = outPestAsk() ? '' : 'none';
+  var sent = (me.ask && me.ask.pests) || [], x = outPest;
+  $('outPest').innerHTML = (sent.length ? '<div class="sentList"><b>今日送った報告</b><br>' + sent.map(function (p) { return esc(p.time + '　' + p.kind + '　' + p.houses + '　' + p.degree); }).join('<br>') + '</div>' : '') +
+    '<div class="ans"><button type="button" data-pa="no"' + (x.answer === 'no' ? ' class="on"' : '') + '>' + (sent.length ? 'ほかには見なかった' : '見なかった') + '</button>' +
+    '<button type="button" data-pa="yes"' + (x.answer === 'yes' ? ' class="on"' : '') + '>' + (sent.length ? 'ほかにも見た' : '見た') + '</button></div>' +
+    (x.answer === 'yes' ? x.list.map(function (p, i) {
+      return pestFormHtml(p, i) + (x.list.length > 1 ? '<button class="sub sm danger" type="button" data-pdel="' + i + '">この1つを消す</button>' : '');
+    }).join('') + '<button class="sub" type="button" data-padd>＋ もう1つ足す</button>' : '');
+}
+$('outPest').addEventListener('click', function (e) {
+  if (pestClick(e, function (i) { return outPest.list[i]; }, drawOutPest, 'outStatus')) return;
+  var b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.pa) { outPest.answer = b.dataset.pa; if (outPest.answer === 'yes' && !outPest.list.length) outPest.list.push(newPest()); }
+  else if (b.dataset.padd !== undefined) outPest.list.push(newPest());
+  else if (b.dataset.pdel) outPest.list.splice(Number(b.dataset.pdel), 1);
+  else return;
+  drawOutPest();
+});
+$('outPest').addEventListener('input', function (e) { pestInput(e, function (i) { return outPest.list[i]; }); });
+// ---- 退勤の報告：お客さんの声 ----
+function drawOutVoice() {
+  var v = outVoice;
+  $('outVoiceCard').style.display = v ? '' : 'none';
+  if (!v) { $('outVoice').innerHTML = ''; return; }
+  $('outVoiceQ').textContent = v.q;
+  var byVar = v.type === '品種';
+  $('outVoice').innerHTML = (byVar ? chips((me.ask && me.ask.varNames) || [], v.answer === 'yes' ? v.vars : [], 'data-vv') +
+      '<div class="ans"><button type="button" data-va="no"' + (v.answer === 'no' ? ' class="on"' : '') + '>特になかった</button><span></span></div>' :
+    '<div class="ans"><button type="button" data-va="no"' + (v.answer === 'no' ? ' class="on"' : '') + '>なかった</button><button type="button" data-va="yes"' + (v.answer === 'yes' ? ' class="on"' : '') + '>あった</button></div>') +
+    (v.answer === 'yes' ? '<div class="pestF"><label style="margin-top:0">' + (byVar ? 'メモ・写真（あれば）' : 'メモか写真（どちらかを入れてください）') + '</label>' +
+      '<textarea data-vm maxlength="500" style="margin-top:6px" placeholder="例：駐車場の場所が分かりにくいと言われた">' + esc(v.memo) + '</textarea>' +
+      '<div class="note">お客さんの名前や電話番号は書かないでください。</div>' +
+      (v.photo ? '<img class="shot" src="' + v.photo + '" alt="撮った写真">' : '') +
+      '<button class="sub sm" type="button" data-vshot>' + (v.photo ? '📷 撮り直す' : '📷 写真を撮る') + '</button>' +
+      (v.photo ? ' <button class="sub sm" type="button" data-vnoshot>写真をやめる</button>' : '') + '</div>' : '');
+}
+$('outVoice').addEventListener('click', function (e) {
+  var b = e.target.closest('button'), v = outVoice;
+  if (!b || !v) return;
+  if (b.dataset.vv) { if (v.answer !== 'yes') v.vars = []; flip(v.vars, b.dataset.vv); v.answer = v.vars.length ? 'yes' : ''; }
+  else if (b.dataset.va) v.answer = b.dataset.va;
+  else if (b.dataset.vshot !== undefined) { openCamera(function (url) { v.photo = url; drawOutVoice(); }, 'outStatus'); return; }
+  else if (b.dataset.vnoshot !== undefined) v.photo = '';
+  else return;
+  drawOutVoice();
+});
+$('outVoice').addEventListener('input', function (e) { if (e.target.dataset.vm !== undefined) outVoice.memo = e.target.value; });
+// 答えていない質問があれば、文とその欄を返す
+function outLack() {
+  if (outPestAsk()) {
+    if (!outPest.answer) return ['今日、病害虫を見たかどうかを選んでください。', 'outPestCard'];
+    if (outPest.answer === 'yes') for (var i = 0; i < outPest.list.length; i++) { var m = pestLack(outPest.list[i]); if (m) return [m, 'outPestCard']; }
+  }
+  if (outVoice) {
+    if (!outVoice.answer) return ['お客さんの声の質問に答えてください。', 'outVoiceCard'];
+    if (outVoice.answer === 'yes' && outVoice.type !== '品種' && !outVoice.memo.trim() && !outVoice.photo) return ['お客さんの声は、メモか写真のどちらかを入れてください。', 'outVoiceCard'];
+  }
+  return null;
+}
 $('outBrk').addEventListener('click', function (e) {
   var b = e.target.closest('button[data-br]');
   if (!b) return;
@@ -950,15 +1186,21 @@ $('outProg').addEventListener('click', function (e) {
   var seg = b.parentNode, p = outProg[Number(seg.dataset.i)];
   (seg.dataset.j === undefined ? p : p.rep[Number(seg.dataset.j)]).status = b.dataset.st;
   Array.prototype.forEach.call(seg.children, function (x) { x.classList.toggle('on', x === b); });
+  $('outPestCard').style.display = outPestAsk() ? '' : 'none';
 });
 $('outProg').addEventListener('input', function (e) { if (e.target.dataset.note !== undefined) outProg[Number(e.target.dataset.note)].note = e.target.value; });
-$('outBack').addEventListener('click', function () { show('me'); });
+$('outBack').addEventListener('click', function () { outDue = 0; show('me'); });
 $('outBtn').addEventListener('click', function () {
   var brk;
+  if (outSending) return;
+  // 3分たったあと（自動で送れなかったとき）は、そこまでの内容で、3分たった時刻の退勤にする
+  if (outDue) { outTries = 2; outAuto(); return; }
   if (me.askBreak) {
     brk = outBreakMin();
     if (typeof brk === 'string') { setMsg('outStatus', brk, true); $('outBrkCard').scrollIntoView({behavior: 'smooth'}); return; }
   }
+  var lack = outLack();
+  if (lack) { setMsg('outStatus', lack[0], true); $(lack[1]).scrollIntoView({behavior: 'smooth'}); return; }
   var checks = me.checks.map(function (c, i) { return {name: c, done: document.querySelector('[data-c="' + i + '"]').checked}; });
   var noProg = outProg.reduce(function (n, p) { return n + (p.rep.length ? p.rep : [p]).filter(function (x) { return !x.status; }).length; }, 0);
   var noChk = checks.filter(function (c) { return !c.done; }).map(function (c) { return c.name; });
@@ -968,13 +1210,16 @@ $('outBtn').addEventListener('click', function () {
   if (noChk.length) warn.push('片付け・掃除のチェックが付いていません：\n' + noChk.map(function (n) { return '・' + n; }).join('\n') + '\nやったものは「戻って入れる」でチェックしてください。');
   var go = warn.length ? ask(warn.join('\n') + '\nこのまま退勤しますか？', 'このまま退勤する', '戻って入れる') : Promise.resolve(true);
   go.then(function (ok) {
+    if (ok === null) return; // 確認を出しているあいだに3分たった
     if (!ok) { if (noChk.length) $('outChkCard').scrollIntoView({behavior: 'smooth'}); return; }
-    var data = {name: who, pin: pin, progress: outProg.map(function (p) { return {name: p.name, place: p.place, priority: p.priority, status: p.status, note: p.note, steps: p.rep}; }), checks: checks, work: $('outWork').value};
+    var data = outData();
     if (me.askBreak) data.breakMin = brk;
-    if (outSnap) data.snap = {data: outSnap.split(',')[1], mime: 'image/jpeg', note: $('outSnapNote').value};
-    setMsg('outStatus', outSnap ? '写真を送っています…' : '');
-    api('clockOut', data).then(function (r) { me = r.person; done(r.message); },
-      function (e) { setMsg('outStatus', e.message, true); });
+    setMsg('outStatus', '送っています…');
+    outTick();
+    if (outDue) return;
+    outSending = true;
+    api('clockOut', data).then(function (r) { outSending = false; me = r.person; done(r.message); },
+      function (e) { outTick(); outSending = false; setMsg('outStatus', e.message, true); });
   });
 });
 
@@ -1020,7 +1265,7 @@ function adminMsg(m, err) { setMsg('adminStatus', m, err); }
 function adminFail(e) { adminMsg(e.message, true); }
 function setBase(r) {
   base = {today: r.today, staff: r.staff, templates: r.templates, checks: r.checks, settings: r.settings, status: r.status, forgot: r.forgot,
-    houses: r.houses || [], places: r.places || [], varieties: r.varieties || [], breakModes: r.breakModes || [], instModes: r.instModes || ['使う', '作業名だけ', '使わない']};
+    pests: r.pests || [], voicePresets: r.voicePresets || [], houses: r.houses || [], places: r.places || [], varieties: r.varieties || [], breakModes: r.breakModes || [], instModes: r.instModes || ['使う', '作業名だけ', '使わない']};
 }
 function refreshBase() { return api('adminBase', {}, true).then(function (r) { setBase(r); renderTab(); }, adminFail); }
 
@@ -1058,12 +1303,46 @@ function renderTab() {
 function staffNames() { return base.staff.map(function (s) { return s.name; }); }
 
 // ---- 今日の様子 ----
+// 病害虫の報告の1件（管理者画面）。mode：'open'＝今日の様子の上、'all'＝これまでの一覧、''＝見るだけ
+function pestCardHtml(x, mode) {
+  var btn = function (m, t) { return '<button class="sub sm" type="button" data-pm="' + m + '" data-pid="' + esc(x.id) + '">' + t + '</button> '; };
+  return '<div class="pestA' + (x.mark === '見た' ? ' seen' : x.mark === '対応した' ? ' ok' : '') + '"><div><span class="k">' + esc(x.kind) + '</span>　<b>' + esc(x.houses || 'ハウスは未回答') + '</b>　' + esc(x.degree || '程度は未回答') + '</div>' +
+    (x.vars ? '<div>品種：' + esc(x.vars) + '</div>' : '') + (x.memo ? '<div style="white-space:pre-wrap">' + esc(x.memo) + '</div>' : '') +
+    '<div class="note">' + jpDate(x.date) + ' ' + esc(x.time) + '　' + esc(x.name) + '（' + esc(x.when) + '）' + (x.mark ? '　' + esc(x.mark) + ' ' + esc(x.markAt) : '') + '</div>' +
+    (x.photoId ? '<div class="snapThumbs"><div class="sn"><span class="ph" data-snapid="' + esc(x.photoId) + '">読み込み中</span></div></div>' : '') +
+    (!mode ? '' : (x.mark ? '' : btn('見た', '見た')) + (x.mark !== '対応した' ? btn('対応した', '対応した') : '') + (mode === 'all' && x.mark ? btn('', 'まだに戻す') : '')) + '</div>';
+}
+function renderPests() {
+  $('pestOpen').innerHTML = base.pests.length ? base.pests.map(function (x) { return pestCardHtml(x, 'open'); }).join('') : '<div class="note" style="margin-top:8px">対応していない報告はありません。</div>';
+  loadThumbs($('pestOpen'));
+}
+function loadPestAll() {
+  return api('adminPests', {}, true).then(function (r) {
+    $('pestAll').innerHTML = '<h3 style="margin-top:16px">これまでの報告</h3>' + (r.pests.map(function (x) { return pestCardHtml(x, 'all'); }).join('') || '<div class="note">まだ報告はありません。</div>');
+    $('pestAll').style.display = ''; $('pestAllBtn').textContent = 'これまでの報告を閉じる';
+    loadThumbs($('pestAll'));
+  }, adminFail);
+}
+function closePestAll() { $('pestAll').style.display = 'none'; $('pestAll').innerHTML = ''; $('pestAllBtn').textContent = 'これまでの病害虫の報告'; }
+$('pestAllBtn').addEventListener('click', function () { if ($('pestAll').style.display === 'none') loadPestAll(); else closePestAll(); });
+['pestOpen', 'pestAll'].forEach(function (id) {
+  $(id).addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pid]');
+    if (!b) return;
+    api('markPest', {id: b.dataset.pid, mark: b.dataset.pm}, true).then(function (r) {
+      base.pests = r.open; renderPests(); adminMsg(r.message);
+      if ($('pestAll').style.display !== 'none') loadPestAll();
+    }, adminFail);
+  });
+});
 function renderToday() {
+  closePestAll(); renderPests();
   $('todayTitle').textContent = jpDate(base.today) + 'の様子';
   $('todayBody').innerHTML = base.status.length ? base.status.map(function (s) {
     return '<tr><td><b>' + esc(s.name) + '</b>' + (s.test ? '<br><span class="note">試験用</span>' : '') +
       // 写真の報告が来ていたら印（押すと「打刻と報告」で見られる）
-      (s.snaps && s.snaps.length ? '<br><button type="button" class="snapMark" data-snapday style="border:0;cursor:pointer">📷 写真 ' + s.snaps.length + '枚</button>' : '') + '</td><td><span class="chip s-' + esc(s.state) + '">' + esc(s.state) + '</span></td>' +
+      (s.snaps && s.snaps.length ? '<br><button type="button" class="snapMark" data-snapday style="border:0;cursor:pointer">📷 メモ・写真 ' + s.snaps.length + '件</button>' : '') +
+      (s.voice ? '<br><button type="button" class="snapMark" data-snapday style="border:0;cursor:pointer;margin-top:3px">💬 お客さんの声</button>' : '') + '</td><td><span class="chip s-' + esc(s.state) + '">' + esc(s.state) + '</span></td>' +
       '<td class="n">' + esc(s.in || '―') + '</td><td class="n">' + esc(s.out || '―') + '</td><td class="n">' + (s.out ? hmShort(s.workMin) : '―') + '</td>' +
       '<td class="n">' + (s.confirmed ? '✓ ' + esc(s.confirmed) : (s.state === '出勤前' || base.settings.instMode === '使わない' ? '―' : '<span class="warn">まだ</span>')) + '</td>' +
       '<td class="n">' + (s.reported ? '✓' : '―') + '</td></tr>';
@@ -1097,8 +1376,38 @@ function setInst(day) {
   instItems = day.instructions.items.map(editItem);
   instDirty = false; placeOpen = -1;
   setInfo(day.info);
+  var vo = day.instructions.voice;
+  voiceUsed = day.voiceUsed || [];
+  voiceEd = {on: !!vo, q: vo ? vo.q : '', type: vo ? vo.type : 'あった・なかった'};
+  renderVoice();
   renderInst();
 }
+// ---- お客さんの声（指示書の日付の下）。チェックした日だけ、退勤の報告で全員に聞く ----
+var voiceEd = {on: false, q: '', type: 'あった・なかった'}, voiceUsed = [];
+function voiceList() { return base.voicePresets.concat(voiceUsed); }
+function renderVoice() {
+  var v = voiceEd;
+  $('instVoice').innerHTML = '<label class="inl" style="margin:0;font-size:17px"><input type="checkbox" data-von' + (v.on ? ' checked' : '') + '>今日はお客さんの声を聞く</label>' +
+    (v.on ? '<div class="note" style="margin-top:6px">この日に退勤する全員に、退勤の報告で聞きます。質問を選ぶか、書いてください。</div>' +
+      '<div class="hbtns">' + voiceList().map(function (x, i) { return '<button type="button" data-vq="' + i + '"' + (x.q === v.q ? ' class="on"' : '') + ' style="text-align:left;font-size:15px">' + esc(x.q) + '</button>'; }).join('') + '</div>' +
+      '<label>質問</label><textarea data-vqt maxlength="200" placeholder="例：駐車場は分かりやすかったですか">' + esc(v.q) + '</textarea>' +
+      '<label>答え方</label><div class="hbtns">' + [['あった・なかった', '「なかった」「あった」'], ['品種', '品種のボタン']].map(function (t) { return '<button type="button" data-vt="' + t[0] + '"' + (v.type === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>'; }).join('') + '</div>' : '') +
+    '<div class="note">下の「この日の指示書を保存」を押すと決まります。</div>';
+}
+$('instVoice').addEventListener('change', function (e) {
+  if (e.target.dataset.von === undefined) return;
+  voiceEd.on = e.target.checked;
+  if (voiceEd.on && !voiceEd.q && base.voicePresets[0]) { voiceEd.q = base.voicePresets[0].q; voiceEd.type = base.voicePresets[0].type; }
+  markInstDirty(); renderVoice();
+});
+$('instVoice').addEventListener('input', function (e) { if (e.target.dataset.vqt !== undefined) { voiceEd.q = e.target.value; markInstDirty(); } });
+$('instVoice').addEventListener('click', function (e) {
+  var b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.vq) { var x = voiceList()[Number(b.dataset.vq)]; voiceEd.q = x.q; voiceEd.type = x.type; }
+  else if (b.dataset.vt) voiceEd.type = b.dataset.vt;
+  markInstDirty(); renderVoice();
+});
 // ---- その日のいちご狩りの情報（指示書の日付の下） ----
 var dayInfo = null, infoEd = null;
 function padT(t) { return t ? ('0' + t).slice(-5) : ''; }
@@ -1549,6 +1858,7 @@ $('instCopy').addEventListener('click', function () {
 // 保存の結果は、画面の上だけでなく保存ボタンのすぐ下にも出す（下までスクロールしていると上の表示が見えないため）
 function instMsg(m, err) { adminMsg(m, err); setMsg('instSaveStatus', m, err); }
 $('instSave').addEventListener('click', function () {
+  if (voiceEd.on && !voiceEd.q.trim()) { instMsg('お客さんの声で聞く質問を入れてください。', true); $('instVoice').scrollIntoView({behavior: 'smooth', block: 'center'}); return; }
   for (var i = 0; i < instItems.length; i++) {
     var it = instItems[i], t = it.templateId ? tplById(it.templateId) : null;
     if (!it.templateId && !it.text.trim()) { instMsg((i + 1) + '番目の指示（自由に書く）の内容が空です。書くか、「消す」で外してください。', true); return; }
@@ -1563,7 +1873,7 @@ $('instSave').addEventListener('click', function () {
 });
 function doSaveInst() {
   instMsg('保存しています…');
-  api('saveInstructions', {date: instLoadedDate, items: instItems, info: infoEd || undefined}, true).then(function (r) {
+  api('saveInstructions', {date: instLoadedDate, items: instItems, info: infoEd || undefined, voice: voiceEd}, true).then(function (r) {
     setInst(r.day);
     instMsg('✓ ' + jpDate(r.day.date) + 'の指示書を保存しました（' + instItems.length + '件）。この日に出勤した人の画面に出ます。');
   }, function (e) { instMsg('保存できませんでした：' + e.message, true); });
@@ -1584,6 +1894,22 @@ function loadDay(date) {
   return api('adminDay', {date: date}, true).then(function (r) { dayData = r; renderDay(); }, adminFail);
 }
 $('dayDate').addEventListener('change', function () { if ($('dayDate').value) loadDay($('dayDate').value); });
+// 退勤の報告に付いた、病害虫・お客さんの声・自動の退勤（打刻と報告、指示と報告の一覧で使う）
+function repExtraHtml(p) {
+  var r = p.report || {}, h = '';
+  if (r.auto) h += '<div class="warn">3分たって自動で退勤になりました</div>';
+  if (r.pest) h += '<div class="logI">病害虫を見たか：<b' + (r.pest.answer ? '' : ' class="warn"') + '>' + (r.pest.answer === 'yes' ? '見た' : r.pest.answer === 'no' ? ((p.pests || []).length ? 'ほかには見なかった' : '見なかった') : '未回答') + '</b></div>';
+  if (p.pests && p.pests.length) h += p.pests.map(function (x) { return pestCardHtml(x, ''); }).join('');
+  if (r.voice) {
+    var v = r.voice, byVar = v.type === '品種';
+    h += '<div class="logI">お客さんの声：' + esc(v.q) + '<br>　<b' + (v.answer ? '' : ' class="warn"') + '>' + (v.answer === 'yes' ? (byVar ? esc((v.vars || []).join('、')) : 'あった') : v.answer === 'no' ? (byVar ? '特になかった' : 'なかった') : '未回答') + '</b>' +
+      (v.memo ? '<div class="itext" style="background:#f6f9fb;border-radius:8px;padding:6px 10px">' + esc(v.memo) + '</div>' : '') +
+      (v.photoId ? '<div class="snapThumbs"><div class="sn"><span class="ph" data-snapid="' + esc(v.photoId) + '">読み込み中</span></div></div>' : '') + '</div>';
+  }
+  return h;
+}
+// 病害虫・お客さんの声に付いた写真はそれぞれの欄に出すので、ここでは除く
+function plainSnaps(p) { return (p.snaps || []).filter(function (x) { return !x.kind; }); }
 function renderDay() {
   var people = dayData.people.filter(function (p) { return p.punches.length || staffNames().indexOf(p.name) >= 0; });
   $('dayPeople').innerHTML = people.map(function (p, pi) {
@@ -1623,7 +1949,8 @@ function renderDay() {
       if (r.checks.length) h += '<div class="times">' + r.checks.map(function (x) { return (x.done ? '✓ ' : '<span class="warn">✗ ') + esc(x.name) + (x.done ? '' : '</span>'); }).join('　') + '</div>';
       if (r.work) h += '<div class="itext" style="background:#f6f9fb;border-radius:8px;padding:8px 10px;margin-top:6px">' + esc(r.work) + '</div>';
     }
-    if (p.snaps && p.snaps.length) h += '<h3 style="margin-top:14px">写真の報告</h3>' + snapThumbsHtml(p.snaps, true);
+    h += repExtraHtml(p);
+    if (plainSnaps(p).length) h += '<h3 style="margin-top:14px">メモ・写真の報告</h3>' + snapThumbsHtml(plainSnaps(p), true);
     return h + '</div>';
   }).join('') || '<div class="card note">この日の記録はありません。</div>';
   loadThumbs($('dayPeople'));
@@ -1632,7 +1959,7 @@ $('dayPeople').addEventListener('click', function (e) {
   var b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.snapdel) {
-    ask('この写真を消しますか？（ドライブのゴミ箱に移ります）', '消す').then(function (ok) {
+    ask('この報告を消しますか？（写真はドライブのゴミ箱に移ります）', '消す').then(function (ok) {
       if (ok) api('deleteSnap', {id: b.dataset.snapdel}, true).then(function (r) { adminMsg(r.message); loadDay(dayData.date); }, adminFail);
     });
     return;
@@ -1732,7 +2059,8 @@ function logPersonHtml(p, date, head) {
     if (r.checks.length) h += '<div class="logI">' + r.checks.map(function (x) { return (x.done ? '✓ ' : '<span class="warn">✗ ') + esc(x.name) + (x.done ? '' : '</span>'); }).join('　') + '</div>';
     if (r.work) h += '<div class="itext" style="background:#f6f9fb;border-radius:8px;padding:6px 10px;margin-top:6px">' + esc(r.work) + '</div>';
   }
-  if (p.snaps && p.snaps.length) h += snapThumbsHtml(p.snaps, false);
+  h += repExtraHtml(p);
+  if (plainSnaps(p).length) h += snapThumbsHtml(plainSnaps(p), false);
   return h + '</div>';
 }
 function renderLog() {
@@ -1763,7 +2091,7 @@ function renderLog() {
 var snapCache = {};
 function snapThumbsHtml(list, canDel) {
   return '<div class="snapThumbs">' + list.map(function (x) {
-    return '<div class="sn"><span class="ph" data-snapid="' + esc(x.id) + '">読み込み中</span>' + esc(x.time) + '　' + esc(x.when === '業務中' ? '業務中' : '退勤') +
+    return '<div class="sn' + (x.file === false ? ' memo' : '') + '">' + (x.file === false ? '📝 ' : '<span class="ph" data-snapid="' + esc(x.id) + '">読み込み中</span>') + esc(x.time) + '　' + esc(x.when === '業務中' ? '業務中' : '退勤') +
       (x.note ? '<br>' + esc(x.note) : '') + (canDel ? '<br><button type="button" class="sub sm" data-snapdel="' + esc(x.id) + '" style="padding:2px 8px;margin-top:2px">消す</button>' : '') + '</div>';
   }).join('') + '</div>';
 }
@@ -1963,7 +2291,7 @@ function renderTplList() {
     return '<div class="listRow"><span><span class="nm">' + esc(t.name) + '</span>' + (t.use ? '' : ' <span class="note">（使わない）</span>') +
       '<br><span class="note">' + scheduleText(t.schedule) + (t.seasonOnly ? '（シーズン中だけ）' : '') + '・工程' + t.steps.length + 'つ' +
       (t.steps.length ? '（' + t.steps.map(function (s) { return esc(stepKey(s)); }).join('→') + '）' : '') +
-      (t.steps.some(function (s) { return s.p; }) ? '・図解あり' : '') + (t.stepReport ? '・工程ごとに報告' : '') +
+      (t.steps.some(function (s) { return s.p; }) ? '・図解あり' : '') + (t.stepReport ? '・工程ごとに報告' : '') + (t.askPest ? '・病害虫を聞く' : '') +
       (t.places && t.places.length ? '・いつもの場所 ' + esc(placeText(t.places)) : t.place ? '・いつもの場所 ' + esc(t.place) : '') + (toList(t.to)[0] !== '全員' ? '・' + esc(toList(t.to).map(san).join('・')) + 'あて' : '') + '</span></span>' +
       '<button class="sub sm" type="button" data-tedit="' + esc(t.id) + '">直す</button></div>';
   }).join('') : '<div class="note">まだテンプレートがありません。</div>';
@@ -2025,6 +2353,7 @@ function renderTplEdit() {
     }).join('') +
     '<button class="sub" type="button" data-sadd>＋ 工程を追加</button>' +
     '<label class="inl"><input type="checkbox" data-tb="stepReport"' + (t.stepReport ? ' checked' : '') + '>退勤前の業務報告で、工程ごとに進み具合を選ぶ（外すと、作業全体で1回だけ選びます）</label>' +
+    '<label class="inl"><input type="checkbox" data-tb="askPest"' + (t.askPest ? ' checked' : '') + '>この作業をした人に、退勤の報告で「病害虫を見ましたか？」と聞く</label>' +
     '<label>注意すること（あれば）</label><textarea data-tf="caution" placeholder="例：手袋をつける">' + esc(t.caution) + '</textarea>' +
     '<label>終わったら確かめるチェック項目（1行に1つ。退勤のときに出ます）</label><textarea data-tf="checksText" placeholder="例：使った道具を片付けた">' + esc(t.checksText) + '</textarea>' +
     '<label>指示書に自動で入れる日</label><select data-tsch><option value="なし"' + (sch === 'なし' ? ' selected' : '') + '>自動では入れない</option><option value="毎日"' + (sch === '毎日' ? ' selected' : '') + '>毎日</option><option value="曜日"' + (sch === '曜日' ? ' selected' : '') + '>曜日を決める</option></select>' +
@@ -2124,7 +2453,7 @@ function saveTpl() {
   api('saveTemplate', {
     id: t.id, name: t.name, priority: t.priority, to: t.to, desc: t.desc, caution: t.caution,
     steps: steps.map(function (s) { return {n: s.n.trim(), t: s.t || '', p: s.p || ''}; }), checks: t.checksText.split('\n'),
-    schedule: t.schedule, seasonOnly: t.seasonOnly, use: t.use, stepReport: t.stepReport === true, places: t.places || []
+    schedule: t.schedule, seasonOnly: t.seasonOnly, use: t.use, stepReport: t.stepReport === true, askPest: t.askPest === true, places: t.places || []
   }, true).then(function (r) { tplEdit = null; $('tplEdit').style.display = 'none'; setBase(r.base); renderTplList(); adminMsg(r.message); }, adminFail);
 }
 
@@ -2205,6 +2534,9 @@ function renderSettings() {
   var s = base.settings;
   $('ssM').innerHTML = opts(MONTHS, s.seasonStart.slice(0, 2)); $('ssD').innerHTML = opts(DAYS31, s.seasonStart.slice(3));
   $('seM').innerHTML = opts(MONTHS, s.seasonEnd.slice(0, 2)); $('seD').innerHTML = opts(DAYS31, s.seasonEnd.slice(3));
+  var p1 = s.pestStart || '06-01', p2 = s.pestEnd || '09-30';
+  $('psM').innerHTML = opts(MONTHS, p1.slice(0, 2)); $('psD').innerHTML = opts(DAYS31, p1.slice(3));
+  $('peM').innerHTML = opts(MONTHS, p2.slice(0, 2)); $('peD').innerHTML = opts(DAYS31, p2.slice(3));
   var cl = [['末日', '月末（1日〜末日）']];
   for (var i = 1; i <= 28; i++) cl.push([String(i), i + '日締め（前の月の' + (i + 1) + '日〜' + i + '日）']);
   $('closing').innerHTML = opts(cl, s.closing);
@@ -2243,7 +2575,8 @@ $('ckList').addEventListener('click', function (e) {
 $('ckAdd').addEventListener('click', function () { ckItems.push({name: '', when: '毎日', use: true}); renderCk(); var ins = document.querySelectorAll('#ckList input[type=text]'); ins[ins.length - 1].focus(); });
 $('setSave').addEventListener('click', function () {
   api('saveChecks', {items: ckItems, seasonStart: $('ssM').value + '-' + $('ssD').value, seasonEnd: $('seM').value + '-' + $('seD').value, closing: $('closing').value, breakMode: $('breakMode').value, instMode: $('instMode').value,
-    directSale: $('directSale').value, usualPick: $('usualPick').value, bookUrl: $('bookUrl').value.trim(), goalPct: $('goalPct').value}, true)
+    directSale: $('directSale').value, usualPick: $('usualPick').value, bookUrl: $('bookUrl').value.trim(), goalPct: $('goalPct').value,
+    pestStart: $('psM').value + '-' + $('psD').value, pestEnd: $('peM').value + '-' + $('peD').value}, true)
     .then(function (r) { setBase(r.base); renderSettings(); adminMsg(r.message); }, adminFail);
 });
 
