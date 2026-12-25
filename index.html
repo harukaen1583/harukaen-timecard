@@ -95,6 +95,23 @@ button{cursor:pointer}button:disabled{opacity:.55}
 /* 指示 */
 .inst{border:2px solid #dde4ea;border-left-width:8px;border-radius:12px;padding:12px;margin-top:10px;background:#fff}
 .inst{border-left-color:#1f5a8a}
+/* 前回から変わった作業（色を付けて開く）・前回と同じ作業（1行に縮める） */
+.inst.chg{border-color:#e08a00;background:#fffaf0}
+.inst.same{border-left-color:#b9c6d0;padding:8px 12px}
+.chgBox{margin-top:8px;background:#ffe9bf;border-radius:9px;padding:8px 12px;font-size:18px;font-weight:800;color:#5a3600;line-height:1.55}
+.chgBox small{display:block;font-size:13px;font-weight:800;color:#8a5200}
+.ackBtn{width:100%;margin-top:10px;padding:13px;font-size:18px;font-weight:800;border:2px solid #e08a00;border-radius:11px;background:#fff;color:#8a5200}
+.ackBtn.on{background:#e3f1e7;border-color:#2f7d4a;color:#1d5c34}
+.sameHead{display:flex;width:100%;gap:8px;align-items:center;flex-wrap:wrap;border:0;background:none;padding:4px 0;text-align:left;font-size:18px;font-weight:800;color:#1f2a33}
+.sameHead .sp{font-weight:650;color:#3b4852;font-size:16px}
+.sameHead .op{margin-left:auto;font-size:14px;font-weight:700;color:#1f5a8a;white-space:nowrap}
+.confBar{border-radius:10px;padding:10px 12px;margin-top:10px;font-size:17px;font-weight:800;line-height:1.5}
+.confBar.same{background:#e3f1e7;color:#1d5c34}.confBar.chg{background:#ffe9bf;color:#5a3600}
+.primary.wait{background:#9aa7b1}
+.pend{margin-top:6px;background:#fdeeec;color:#b42318;border-radius:8px;padding:8px 10px;font-size:18px;font-weight:800}
+.pickNeed{border:3px solid #b42318}
+.pickBox{margin-top:8px}.pickBox .hbtns button{min-width:4.6em;padding:14px 12px;font-size:20px}
+.instDiff{background:#fffaf0;border:2px solid #e0b36a;border-radius:10px;padding:10px 12px;margin-top:14px;font-size:16px;line-height:1.6}
 /* 指示の番号（上から順に。優先順位の言葉は使わない） */
 .inum{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;padding:0 6px;border-radius:50%;background:#1f5a8a;color:#fff;font-size:20px;font-weight:800}
 .pri{display:inline-block;font-size:13px;font-weight:800;padding:2px 8px;border-radius:6px}
@@ -432,6 +449,7 @@ td.n,th.n{text-align:center;white-space:nowrap}
     <div class="status" id="adminStatus" role="status" aria-live="polite"></div>
 
     <div class="atab" id="t-today">
+      <div id="pickCard"></div>
       <div class="card"><div class="edTop"><h2 style="margin:0">病害虫の報告</h2><button class="sub sm" type="button" id="pestAllBtn" style="margin:0">これまでの病害虫の報告</button></div>
         <div id="pestOpen"></div><div id="pestAll" style="display:none"></div></div>
       <div class="card"><h2>指示の早見表</h2>
@@ -464,9 +482,10 @@ td.n,th.n{text-align:center;white-space:nowrap}
         <div class="row">
           <button class="sub" type="button" id="instCopy">前の日の指示をコピー</button>
         </div>
+        <div id="instDiff"></div>
         <button class="primary" type="button" id="instSave">この日の指示書を保存</button>
         <div class="status" id="instSaveStatus" role="status" aria-live="polite" style="font-size:18px"></div>
-        <div class="note">保存していない日は、テンプレートの「自動で入れる日」に合わせた指示が、そのまま従業員に出ます。</div>
+        <div class="note">保存しなくても、いつもの指示（テンプレートの「自動で入れる日」と、前回の工程）がそのまま従業員に出ます。変えたい日だけ直して保存してください。</div>
       </div>
     </div>
 
@@ -760,6 +779,11 @@ $('pad').addEventListener('click', function (e) {
 function login() {
   api('login', {name: who, pin: pin}).then(function (r) {
     me = r.person; renderMe(); setMsg('meStatus', ''); show('me');
+    // 確認したあとで指示が変わっていたら、その場所まで動かす
+    if (conf().mode === 'again' && working()) {
+      setMsg('meStatus', '⚠ 指示が変わりました。下の「今日の指示」を見てください。', true);
+      setTimeout(function () { $('instCard').scrollIntoView({behavior: 'smooth'}); }, 400);
+    }
   }, function (e) {
     pin = ''; renderDots();
     $('dots').classList.remove('shake'); void $('dots').offsetWidth; $('dots').classList.add('shake');
@@ -804,15 +828,46 @@ function renderMe() {
   $('instCard').style.display = me.state === '出勤前' || me.instOff ? 'none' : '';
   $('meInfo').innerHTML = infoHtml(me.info);
   // 指示がないのは出し忘れのこともあるので、社長に確かめてもらう（「確認しました」も出さない）
-  // 指示書を作っていない日は、自動で入った指示（手入れなど）と一緒に「社長に確認」も出す
   var askBoss = '<div class="warn">今日の指示を社長に確認してください。</div>';
-  $('meInst').innerHTML = me.items.length ? (me.draft ? askBoss : '') + me.items.map(instHtml).join('') : askBoss;
-  if (!me.items.length) $('meConfirm').innerHTML = '';
-  else if (me.state === '出勤前' || me.state === '退勤済み') $('meConfirm').innerHTML = me.confirmed ? '<div class="done">✓ ' + esc(me.confirmed) + ' に確認しました</div>' : '';
-  else $('meConfirm').innerHTML = me.confirmed ? '<div class="done">✓ ' + esc(me.confirmed) + ' に確認しました</div>' :
-    '<button class="primary" type="button" id="confirmBtn">指示を確認しました</button>';
+  var c = conf();
+  if (ackSig !== c.sig) { ackSig = c.sig; acks = {}; }
+  $('meInst').innerHTML = me.items.length ? confHtml(c) + me.items.map(instHtml).join('') : askBoss + confHtml(c);
+  renderConfirm();
 }
-// 今日のいちご狩りの情報。空の項目は出さない
+// ---- 前回から変わったところ（本人の決定 2026-12-25：変わった作業は色を付けて開き、1つずつ「分かりました」。同じ作業は1行に縮める） ----
+var acks = {}, ackSig = null;
+function conf() { return me.conf || {mode: me.confirmed ? 'done' : 'first', removed: [], order: false, prevDate: '', sig: undefined}; }
+function working() { return me.state === '勤務中' || me.state === '休憩中'; }
+// 「分かりました」を押してもらうところ：変わった作業の番号と、なくなった作業・順番（top）
+function ackNeeds() {
+  var c = conf();
+  if (c.mode !== 'changed' && c.mode !== 'again') return [];
+  var a = c.removed.length || c.order ? ['top'] : [];
+  me.items.forEach(function (it, i) { if (it.changes && it.changes.length) a.push(String(i)); });
+  return a;
+}
+function ackBtnHtml(k) {
+  if (!working() || ackNeeds().indexOf(k) < 0) return '';
+  return '<button type="button" class="ackBtn' + (acks[k] ? ' on' : '') + '" data-ack="' + k + '">' + (acks[k] ? '✓ 分かりました' : '分かりました') + '</button>';
+}
+function confHtml(c) {
+  var prev = c.prevDate ? '前回 ' + jpDate(c.prevDate) + ' ' : '前回', h = '';
+  if (c.mode === 'same') h = '<div class="confBar same">' + prev + 'と同じ指示です。</div>';
+  if (c.mode === 'changed') h = '<div class="confBar chg">' + prev + 'から変わったところがあります。色の付いたところを読んで、「分かりました」を押してください。</div>';
+  if (c.mode === 'again') h = '<div class="confBar chg">⚠ 確認したあとで、指示が変わりました。色の付いたところを読んで、「分かりました」を押してください。</div>';
+  if (c.removed.length || c.order) h += '<div class="inst chg"><div class="chgBox" style="margin-top:0">' +
+    (c.removed.length ? '<div>今日はなくなった作業：' + esc(c.removed.join('・')) + '</div>' : '') +
+    (c.order ? '<div>作業の順番が変わりました</div>' : '') + '</div>' + ackBtnHtml('top') + '</div>';
+  return h;
+}
+function renderConfirm() {
+  var c = conf(), box = $('meConfirm');
+  var doneHtml = me.confirmed ? '<div class="done">✓ ' + esc(me.confirmed) + ' に確認しました</div>' : '';
+  if (!me.items.length && !ackNeeds().length) { box.innerHTML = ''; return; }
+  if (!working() || c.mode === 'done') { box.innerHTML = doneHtml; return; }
+  var left = ackNeeds().filter(function (k) { return !acks[k]; }).length;
+  box.innerHTML = '<button class="primary' + (left ? ' wait' : '') + '" type="button" id="confirmBtn">' + (left ? 'あと' + left + 'つ「分かりました」を押してください' : '指示を確認しました') + '</button>';
+}// 今日のいちご狩りの情報。空の項目は出さない
 function infoHtml(f) {
   if (!f) return '';
   var a = [];
@@ -842,10 +897,22 @@ function toLabel(to) {
   return list.map(function (n) { return calls[n] || n; }).join('と') + 'へ';
 }
 function instHtml(it, i) {
-  var html = '<div class="inst"><div class="ihead"><span class="inum">' + (i + 1) + '</span>' +
-    '<span class="to' + (toList(it.to)[0] === '全員' ? '' : ' me') + '">' + esc(toLabel(it.to)) + '</span></div>';
-  html += placeHtml(it);
-  if (it.name) html += '<div class="iname">' + esc(it.name) + '</div>' + (it.text ? '<div class="itext">' + esc(it.text) + '</div>' : '');
+  var c = conf(), chg = !!(it.changes && it.changes.length);
+  // 前回と同じ作業は、作業名と場所の1行に縮める（前回がない人・作業は全部開く）。場所がまだの作業は、赤い字も見せる
+  var fold = !chg && (c.mode === 'same' || c.mode === 'changed' || c.mode === 'again' || (c.mode === 'done' && !!c.prevDate));
+  var title = it.name || String(it.text || '').split('\n')[0];
+  var pend = it.pending ? '<div class="pend">場所は社長に確認してください</div>' : '';
+  if (fold) return '<div class="inst same"><button type="button" class="sameHead" data-fold="' + i + '"><span class="inum">' + (i + 1) + '</span><span>' + esc(title) + '</span>' +
+    (it.place ? '<span class="sp">' + esc(it.place) + '</span>' : '') + '<span class="op">' + (it.pending ? 'やり方は' : '') + '前回と同じ　開く ▼</span></button>' + pend + '<div id="fold' + i + '" style="display:none">' + instBody(it, i) + '</div></div>';
+  return '<div class="inst' + (chg ? ' chg' : '') + '"><div class="ihead"><span class="inum">' + (i + 1) + '</span>' +
+    '<span class="to' + (toList(it.to)[0] === '全員' ? '' : ' me') + '">' + esc(toLabel(it.to)) + '</span></div>' +
+    placeHtml(it) + pend + (it.name ? '<div class="iname">' + esc(it.name) + '</div>' : '') +
+    (chg ? '<div class="chgBox"><small>変わったところ</small>' + it.changes.map(function (x) { return '<div>' + esc(x) + '</div>'; }).join('') + '</div>' : '') +
+    instBody(it, i) + (chg ? ackBtnHtml(String(i)) : '') + '</div>';
+}
+function instBody(it, i) {
+  var html = '';
+  if (it.name) html += it.text ? '<div class="itext">' + esc(it.text) + '</div>' : '';
   else html += '<div class="iname" style="white-space:pre-wrap">' + esc(it.text) + '</div>';
   var t = it.tpl;
   // 工程（その日に選んだものだけ）。やり方は最初から見せ、図解は押すと開く
@@ -858,13 +925,27 @@ function instHtml(it, i) {
   if (it.emph) html += '<div class="emph">★ ' + esc(it.emph) + '</div>';
   if (t && t.caution) html += '<div class="caution">⚠ ' + esc(t.caution) + '</div>';
   if (t && t.desc) html += '<button class="sub sm" type="button" data-steps="' + i + '">作業の説明を見る</button><div class="steps" id="steps' + i + '" style="display:none"><div class="desc">' + esc(t.desc) + '</div></div>';
-  return html + '</div>';
-}
-function placeHtml(it) {
+  // 縮めたときも、その日の条件は中で見られるように
+  return html || '<div class="note">' + (it.cond ? '条件：' + esc(it.cond) : 'くわしい内容はありません。') + '</div>';
+}function placeHtml(it) {
   if (!it.place && !it.cond) return '';
   return '<div class="iplace"><span class="plab">場所</span>' + esc(it.place || '') + (it.cond ? '<span class="cond">（' + esc(it.cond) + '）</span>' : '') + '</div>';
 }
 $('meInst').addEventListener('click', function (e) {
+  var ak = e.target.closest('[data-ack]');
+  if (ak) {
+    acks[ak.dataset.ack] = true;
+    ak.classList.add('on'); ak.textContent = '✓ 分かりました';
+    renderConfirm();
+    return;
+  }
+  var fo = e.target.closest('[data-fold]');
+  if (fo) {
+    var fb = $('fold' + fo.dataset.fold), op = fb.style.display === 'none';
+    fb.style.display = op ? '' : 'none';
+    fo.querySelector('.op').textContent = op ? '閉じる ▲' : '開く ▼';
+    return;
+  }
   var p = e.target.closest('[data-ph]');
   if (p) {
     var img = $('ph' + p.dataset.ph), open = img.style.display === 'none';
@@ -890,14 +971,22 @@ $('meActs').addEventListener('click', function (e) {
     me = r.person;
     if (act === '出勤' && me.instOff) done(r.message + '。\n今日もよろしくお願いします。');
     else if (act === '出勤') {
-      renderMe(); setMsg('meStatus', r.message + (me.items.length && !me.draft ? '。今日の指示を読んで、「指示を確認しました」を押してください。' : '。今日の指示を社長に確認してください。'));
+      renderMe(); setMsg('meStatus', r.message + (me.items.length ? '。今日の指示を読んで、「指示を確認しました」を押してください。' : '。今日の指示を社長に確認してください。'));
       setTimeout(function () { $('instCard').scrollIntoView({behavior: 'smooth'}); }, 400);
     } else done(r.message);
   }, function (e) { setMsg('meStatus', e.message, true); });
 });
 $('meConfirm').addEventListener('click', function (e) {
   if (!e.target.closest('#confirmBtn')) return;
-  api('confirm', {name: who, pin: pin}).then(function (r) { me = r.person; done('今日もよろしくお願いします。'); },
+  // まだ押していない「分かりました」があれば、そこへ動かす
+  var left = ackNeeds().filter(function (k) { return !acks[k]; });
+  if (left.length) { document.querySelector('[data-ack="' + left[0] + '"]').scrollIntoView({behavior: 'smooth', block: 'center'}); return; }
+  api('confirm', {name: who, pin: pin, sig: conf().sig}).then(function (r) {
+    me = r.person;
+    // 読んでいるあいだに社長が変えたとき
+    if (r.stale) { acks = {}; renderMe(); setMsg('meStatus', r.message, true); $('instCard').scrollIntoView({behavior: 'smooth'}); return; }
+    done('今日もよろしくお願いします。');
+  },
     function (e) { setMsg('meStatus', e.message, true); });
 });
 function done(msg, long) { $('doneMsg').textContent = msg; doneLong = !!long; show('done'); }
@@ -1344,7 +1433,7 @@ function renderToday() {
       (s.snaps && s.snaps.length ? '<br><button type="button" class="snapMark" data-snapday style="border:0;cursor:pointer">📷 メモ・写真 ' + s.snaps.length + '件</button>' : '') +
       (s.voice ? '<br><button type="button" class="snapMark" data-snapday style="border:0;cursor:pointer;margin-top:3px">💬 お客さんの声</button>' : '') + '</td><td><span class="chip s-' + esc(s.state) + '">' + esc(s.state) + '</span></td>' +
       '<td class="n">' + esc(s.in || '―') + '</td><td class="n">' + esc(s.out || '―') + '</td><td class="n">' + (s.out ? hmShort(s.workMin) : '―') + '</td>' +
-      '<td class="n">' + (s.confirmed ? '✓ ' + esc(s.confirmed) : (s.state === '出勤前' || base.settings.instMode === '使わない' ? '―' : '<span class="warn">まだ</span>')) + '</td>' +
+      '<td class="n">' + (s.unseen ? '<span class="warn">変更をまだ<br>見ていない</span>' : s.confirmed ? '✓ ' + esc(s.confirmed) : (s.state === '出勤前' || base.settings.instMode === '使わない' ? '―' : '<span class="warn">まだ</span>')) + '</td>' +
       '<td class="n">' + (s.reported ? '✓' : '―') + '</td></tr>';
   }).join('') : '<tr><td colspan="7" class="note">従業員が登録されていません。</td></tr>';
   $('forgot').innerHTML = base.forgot.length ? base.forgot.map(function (f) {
@@ -1363,7 +1452,7 @@ $('forgot').addEventListener('click', function (e) {
 });
 
 // ---- 指示書 ----
-var instItems = [], instSaved = false, instDirty = false, instLoadedDate = '';
+var instItems = [], instAuto = false, instPrev = null, instDirty = false, instLoadedDate = '';
 function loadInst(date) {
   $('instDate').value = date;
   $('instPicker').style.display = 'none';
@@ -1372,7 +1461,8 @@ function loadInst(date) {
 function setInst(day) {
   setMsg('instSaveStatus', '');
   instLoadedDate = day.date;
-  instSaved = day.instructions.saved;
+  instAuto = day.instructions.auto !== undefined ? day.instructions.auto : !day.instructions.saved;
+  instPrev = day.prev ? {date: day.prev.date, items: day.prev.items.map(editItem)} : null;
   instItems = day.instructions.items.map(editItem);
   instDirty = false; placeOpen = -1;
   setInfo(day.info);
@@ -1562,8 +1652,9 @@ $('instWho').addEventListener('click', function (e) {
 });
 function renderInst() {
   renderInstWho();
-  $('instState').className = 'dayState ' + (instSaved ? 'saved' : 'draft');
-  $('instState').textContent = jpDate(instLoadedDate) + '：' + (instSaved ? '保存してあります' : 'まだ保存していません（テンプレートから自動で作った下書きです）') + (instDirty ? '　※書きかえ中' : '');
+  $('instState').className = 'dayState ' + (instAuto ? 'draft' : 'saved');
+  $('instState').textContent = instStateText() + (instDirty ? '　※書きかえ中' : '');
+  renderInstDiff();
   if (instWho === TASK) { renderTaskView(); return; }
   if (instWho === BOARD) { renderBoardInst(); return; }
   var shown =instItems.map(function (it, i) { return {it: it, i: i}; }).filter(function (x) { return !instWho || whoSees(x.it, instWho); });
@@ -1646,7 +1737,7 @@ function flashItem(i) {
 var placeOpen = -1;
 function placeEdHtml(it, i) {
   var txt = it.places.length ? placeText(it.places) : it.placeText;
-  var h = '<label>場所</label><div class="ploc" style="font-size:16px">' + (txt ? esc(txt) : '<span class="note">（決めていない）</span>') + '</div>';
+  var h = '<label>場所</label><div class="ploc" style="font-size:16px">' + (txt ? esc(txt) : instPending(it) ? '<span class="warn">まだ決まっていません（従業員には「場所は社長に確認してください」と出ます）</span>' : '<span class="note">（決めていない）</span>') + '</div>';
   if (placeOpen !== i) return h + '<button class="sub sm" type="button" data-plopen>場所を選ぶ</button>' +
     '<label>その日の条件（あれば）</label><input type="text" data-f="cond" value="' + esc(it.cond) + '" placeholder="例：昨日お客さんが入ったところ">';
   var used = {};
@@ -1704,11 +1795,57 @@ function placeEdHtml(it, i) {
     '<button class="sub sm" type="button" data-plclose>場所を決めて閉じる</button>';
 }
 function markInstDirty() { if (!instDirty) { instDirty = true; renderInstStateOnly(); } }
-function renderInstStateOnly() { $('instState').textContent = jpDate(instLoadedDate) + '：' + (instSaved ? '保存してあります' : 'まだ保存していません（テンプレートから自動で作った下書きです）') + '　※書きかえ中'; }
+function instStateText() { return jpDate(instLoadedDate) + '：' + (instAuto ? 'いつもの指示を自動で出しています（直したい日だけ保存してください）' : '保存してあります'); }
+function renderInstStateOnly() { $('instState').textContent = instStateText() + '　※書きかえ中'; }
+// 場所を毎日選ぶ作業（収穫）で、まだ場所がない
+function instPending(it) { var t = it.templateId ? tplById(it.templateId) : null; return !!(t && t.dailyPlace && !(it.places && it.places.length) && !it.placeText); }
+// 前の指示書から変わるところ（人ごとに比べて、同じ文はまとめる。本人の決定 2026-12-25）
+function instChanges() {
+  if (!instPrev) return [];
+  var msgs = [], who2 = {};
+  var people = base.staff.filter(function (s) { return s.active && !s.test; });
+  if (!people.length) people = base.staff.filter(function (s) { return s.active; });
+  var put = function (m, n) { if (!who2[m]) { who2[m] = []; msgs.push(m); } if (who2[m].indexOf(n) < 0) who2[m].push(n); };
+  var seen = function (items, n) {
+    var cnt = {};
+    return items.filter(function (it) { return whoSees(it, n); }).map(function (it) {
+      var k = it.templateId || 'f:' + String(it.text).split('\n')[0]; cnt[k] = (cnt[k] || 0) + 1;
+      var t = it.templateId ? tplById(it.templateId) : null;
+      return {k: k + '#' + cnt[k], n: t ? t.name : it.name || String(it.text).split('\n')[0] || '自由に書いた指示', w: instPending(it),
+        p: String(it.places.length ? placeText(it.places) : it.placeText || '').replace(/\s*全体/g, ''), s: it.steps, c: it.cond, e: it.emph, t: it.text, x: String(it.extra || '').trim()};
+    });
+  };
+  people.forEach(function (st) {
+    var a = seen(instPrev.items, st.name), b = seen(instItems, st.name);
+    var find = function (l, k) { return l.filter(function (x) { return x.k === k; })[0]; };
+    b.forEach(function (y) {
+      var x = find(a, y.k);
+      if (!x) { put(y.n + '：前回はなかった作業', st.name); return; }
+      if (!y.w && x.p !== y.p) put(y.n + 'の場所：' + (x.p || '指定なし') + ' → ' + (y.p || '指定なし'), st.name);
+      var add = y.s.filter(function (k) { return x.s.indexOf(k) < 0; }), del = x.s.filter(function (k) { return y.s.indexOf(k) < 0; });
+      if (add.length) put(y.n + '：増えた工程 ' + add.join('・'), st.name);
+      if (del.length) put(y.n + '：やらない工程 ' + del.join('・'), st.name);
+      [['c', 'その日の条件'], ['e', '強調'], ['t', 'ひとこと'], ['x', '追加のチェック項目']].forEach(function (f) {
+        if ((x[f[0]] || '') !== (y[f[0]] || '')) put(y.n + 'の' + f[1] + '：' + (y[f[0]] || 'なくなる'), st.name);
+      });
+    });
+    a.forEach(function (x) { if (!find(b, x.k)) put(x.n + '：なくなる作業', st.name); });
+    var ord = function (l, o) { return l.filter(function (x) { return find(o, x.k); }).map(function (x) { return x.k; }).join('\n'); };
+    if (ord(a, b) !== ord(b, a)) put('作業の順番が変わる', st.name);
+  });
+  var calls = {};
+  base.staff.forEach(function (s) { calls[s.name] = s.call || s.name; });
+  return msgs.map(function (m) { return {m: m, who: who2[m].length === people.length ? '全員' : who2[m].map(function (n) { return calls[n]; }).join('・')}; });
+}
+function renderInstDiff() {
+  var l = instChanges(), pend = instItems.some(instPending);
+  $('instDiff').innerHTML = (instPrev || pend) ? '<div class="instDiff">' + (pend ? '<div class="warn">⚠ 収穫の場所がまだです。</div>' : '') +
+    (instPrev ? '<b>前の指示書（' + jpDate(instPrev.date) + '）から変わるところ</b>' + (l.length ? l.map(function (x) { return '<div>・' + esc(x.m) + ' <span class="note">（' + esc(x.who) + '）</span></div>'; }).join('') : '<div>変わるところはありません。</div>') : '') + '</div>' : '';
+}
 $('instItems').addEventListener('input', function (e) {
   var box = e.target.closest('[data-i]'), f = e.target.dataset.f;
   if (!box || !f) return;
-  instItems[Number(box.dataset.i)][f] = e.target.value; markInstDirty();
+  instItems[Number(box.dataset.i)][f] = e.target.value; markInstDirty(); renderInstDiff();
 });
 $('instItems').addEventListener('change', function (e) {
   var box = e.target.closest('[data-i]');
@@ -1720,7 +1857,7 @@ $('instItems').addEventListener('change', function (e) {
     if (e.target.checked) on.push(k);
     // テンプレートの順にそろえる
     it.steps = t ? t.steps.map(stepKey).filter(function (x) { return on.indexOf(x) >= 0; }) : on;
-    markInstDirty();
+    markInstDirty(); renderInstDiff();
   }
 });
 $('instItems').addEventListener('click', function (e) {
@@ -2065,12 +2202,12 @@ function logPersonHtml(p, date, head) {
 }
 function renderLog() {
   var r = logData;
-  $('logNote').textContent = jpDate(r.from) + '〜' + jpDate(r.to) + (r.name ? '・' + r.name + 'さん' : '・全員') + '。指示書を保存した日と、打刻・報告がある日を出します（保存していない日は自動の下書き）。';
+  $('logNote').textContent = jpDate(r.from) + '〜' + jpDate(r.to) + (r.name ? '・' + r.name + 'さん' : '・全員') + '。指示書を保存した日と、打刻・報告がある日を出します（保存していない日は、自動で出したいつもの指示）。';
   if (!r.days.length) { $('logBody').innerHTML = '<div class="card note">この期間の指示と報告はありません。</div>'; return; }
   var h = '';
   if (logView === 'day') {
     h = r.days.slice().reverse().map(function (d) {
-      return '<div class="card"><h3 style="margin:0">' + jpDate(d.date) + (d.saved ? '' : '　<span class="note">指示書なし（自動の下書き）</span>') + '</h3>' +
+      return '<div class="card"><h3 style="margin:0">' + jpDate(d.date) + (!d.auto ? '' : '　<span class="note">自動の指示</span>') + '</h3>' +
         (d.people.length ? d.people.map(function (p) { return logPersonHtml(p, d.date, esc(p.name) + (p.test ? ' <span class="note">試験用</span>' : '')); }).join('') : '<div class="note">出ている指示はありません。</div>') + '</div>';
     }).join('');
   } else {
@@ -2079,7 +2216,7 @@ function renderLog() {
     h = names.map(function (n) {
       return '<div class="card"><h3 style="margin:0">' + esc(n) + '</h3>' + r.days.slice().reverse().map(function (d) {
         var p = d.people.filter(function (x) { return x.name === n; })[0];
-        return p ? logPersonHtml(p, d.date, jpDate(d.date) + (d.saved ? '' : ' <span class="note">自動の下書き</span>')) : '';
+        return p ? logPersonHtml(p, d.date, jpDate(d.date) + (!d.auto ? '' : ' <span class="note">自動の指示</span>')) : '';
       }).join('') + '</div>';
     }).join('');
   }
@@ -2152,7 +2289,7 @@ function boardHtml(people) {
           var all = t && t.steps.length && it.steps.length >= t.steps.length;
           return (via ? '<div class="bv">' + esc(via) + '</div>' : '') +
             // 「全体」は書かない（ハウスの名前だけで分かる。本人 2026-12-20）
-            (it.place ? '<div class="bp">場所：' + esc(String(it.place).replace(/\s*全体/g, '')) + '</div>' : '') +
+            (it.pending ? '<div class="warn">場所：まだ</div>' : '') + (it.place ? '<div class="bp">場所：' + esc(String(it.place).replace(/\s*全体/g, '')) + '</div>' : '') +
             (it.steps && it.steps.length ? '<div class="bs">' + (all ? '工程：全部' : esc(it.steps.join('・'))) + '</div>' : '') +
             (it.rep ? '<span class="br' + (/できなかった|未回答|報告なし/.test(it.rep) ? ' no' : '') + '">' + esc(it.rep) + '</span>' : '');
         }).join('<hr style="border:0;border-top:1px dashed #d5dde3;margin:4px 0">') + '</td>';
@@ -2161,13 +2298,52 @@ function boardHtml(people) {
   });
   return h + '</tbody></table>';
 }
+// 収穫の場所を決める（本人の決定 2026-12-25：毎日、社長が選ぶ。早見表の日付と同じ日の分）
+var picks = [], pickSel = {}, pickDate = '';
+function pickHouses() { return base.houses.filter(function (h) { return h.use.indexOf('本圃') >= 0; }).map(function (h) { return h.name; }); }
+function setPicks(date, list) {
+  pickDate = date; picks = date < base.today ? [] : (list || []); pickSel = {};
+  picks.forEach(function (p, i) { pickSel[i] = p.places.filter(function (x) { return x.k === 'all'; }).map(function (x) { return x.h; }); });
+  renderPicks();
+}
+function renderPicks() {
+  if (!picks.length) { $('pickCard').innerHTML = ''; return; }
+  var need = picks.some(function (p) { return p.pending; }), hs = pickHouses();
+  $('pickCard').innerHTML = '<div class="card' + (need ? ' pickNeed' : '') + '"><div class="edTop"><h2 style="margin:0">' + jpDate(pickDate) + 'の収穫の場所</h2><div class="mini" style="gap:8px">' +
+    '<button type="button" data-pkday="0">今日</button><button type="button" data-pkday="1">明日</button></div></div>' + picks.map(function (p, i) {
+    var sel = pickSel[i], part = p.places.some(function (x) { return x.k !== 'all'; });
+    return '<div class="pickBox" data-pk="' + i + '">' + (picks.length > 1 ? '<b>' + esc(p.name) + '（' + esc(toLabelAdmin(p.to)) + 'あて）</b>' : '') +
+      (p.pending ? '<div class="warn" style="font-size:20px">⚠ ' + esc(p.name) + 'の場所がまだです</div>' : '<div style="font-size:18px;font-weight:800">今の場所：' + esc(String(p.place).replace(/\s*全体/g, '')) + '</div>') +
+      '<div class="hbtns">' + hs.map(function (h) { return '<button type="button" data-pkh="' + esc(h) + '"' + (sel.indexOf(h) >= 0 ? ' class="on"' : '') + '>' + esc(h) + '</button>'; }).join('') +
+      '<button type="button" data-pkall' + (hs.every(function (h) { return sel.indexOf(h) >= 0; }) ? ' class="on"' : '') + '>全部</button></div>' +
+      (part ? '<div class="note">指示書で、品種やベッドまで細かく決めてあります。ここで決め直すと、ハウス全体に変わります。</div>' : '') +
+      '<button class="primary" type="button" data-pkok>この場所に決定</button></div>';
+  }).join('') + '<div class="note">何棟でも選べます。品種まで決めたい日や、AとBで場所を分けたい日は「指示書」で入れてください。</div></div>';
+}
+$('pickCard').addEventListener('click', function (e) {
+  var b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.pkday) { $('bdDate').value = addDays(base.today, Number(b.dataset.pkday)); loadBoard(); return; }
+  var i = Number(b.closest('[data-pk]').dataset.pk), sel = pickSel[i], hs = pickHouses();
+  if (b.dataset.pkh) pickSel[i] = sel.indexOf(b.dataset.pkh) >= 0 ? sel.filter(function (x) { return x !== b.dataset.pkh; }) : hs.filter(function (h) { return h === b.dataset.pkh || sel.indexOf(h) >= 0; });
+  else if (b.dataset.pkall !== undefined) pickSel[i] = hs.every(function (h) { return sel.indexOf(h) >= 0; }) ? [] : hs.slice();
+  else {
+    if (!sel.length) { adminMsg('収穫のハウスを選んでください。', true); return; }
+    api('setPlace', {date: pickDate, id: picks[i].id, templateId: picks[i].tid, places: sel.map(function (h) { return {h: h, k: 'all'}; })}, true).then(function (r) {
+      return refreshBase().then(function () { adminMsg('✓ ' + r.message); });
+    }, adminFail);
+    return;
+  }
+  renderPicks();
+});
 // 管理者画面の「今日の様子」：保存した指示書（なければ自動の下書き）と報告から作る
 function loadBoard() {
   var date = $('bdDate').value || base.today;
   $('bdNote').textContent = '読み込んでいます…';
   return apiQuietAdmin('adminLog', {from: date, to: date, name: '', board: true}).then(function (r) {
     var d = r.days[0] || {saved: false, people: []};
-    $('bdNote').textContent = jpDate(date) + (d.saved ? '' : '：指示書をまだ保存していません（自動の下書きを出しています）') + (date < r.today || date === r.today ? '' : '');
+    $('bdNote').textContent = jpDate(date) + (d.auto ? '：いつもの指示を自動で出しています' : '：社長が保存した指示書です');
+    setPicks(date, d.picks);
     var people = d.people.filter(function (p) { return p.active; }).map(function (p) {
       var prog = p.report ? p.report.progress.slice() : [];
       return {name: p.name, group: p.group, items: p.items.map(function (it) {
@@ -2175,7 +2351,7 @@ function loadBoard() {
         prog.forEach(function (x, xi) { if (pi < 0 && x && x.name === key) pi = xi; });
         var rp = pi >= 0 ? prog[pi] : null; if (pi >= 0) prog[pi] = null;
         var rep = rp ? (rp.steps && rp.steps.length ? rp.steps.map(function (s) { return s.name + '：' + (s.status || '未回答'); }).join('、') : (rp.status || '未回答')) : (p.report || p.out ? '報告なし' : '');
-        return {tid: it.tid, name: it.name, text: it.text, place: it.place, steps: it.steps, to: it.to, rep: rep};
+        return {tid: it.tid, name: it.name, text: it.text, place: it.place, pending: it.pending, steps: it.steps, to: it.to, rep: rep};
       })};
     });
     $('bdBody').innerHTML = boardHtml(people);
@@ -2189,7 +2365,7 @@ function renderBoardInst() {
   var people = base.staff.filter(function (s) { return s.active; }).map(function (s) {
     return {name: s.name, group: s.group, items: instItems.filter(function (it) { return whoSees(it, s.name); }).map(function (it) {
       var t = it.templateId ? tplById(it.templateId) : null;
-      return {tid: it.templateId, name: t ? t.name : it.name, text: it.text, place: it.places && it.places.length ? placeText(it.places) : it.placeText, steps: it.steps, to: it.to};
+      return {tid: it.templateId, name: t ? t.name : it.name, text: it.text, place: it.places && it.places.length ? placeText(it.places) : it.placeText, pending: instPending(it), steps: it.steps, to: it.to};
     })};
   });
   $('instItems').innerHTML = '<div class="wrap">' + boardHtml(people) + '</div>';
@@ -2291,7 +2467,7 @@ function renderTplList() {
     return '<div class="listRow"><span><span class="nm">' + esc(t.name) + '</span>' + (t.use ? '' : ' <span class="note">（使わない）</span>') +
       '<br><span class="note">' + scheduleText(t.schedule) + (t.seasonOnly ? '（シーズン中だけ）' : '') + '・工程' + t.steps.length + 'つ' +
       (t.steps.length ? '（' + t.steps.map(function (s) { return esc(stepKey(s)); }).join('→') + '）' : '') +
-      (t.steps.some(function (s) { return s.p; }) ? '・図解あり' : '') + (t.stepReport ? '・工程ごとに報告' : '') + (t.askPest ? '・病害虫を聞く' : '') +
+      (t.steps.some(function (s) { return s.p; }) ? '・図解あり' : '') + (t.stepReport ? '・工程ごとに報告' : '') + (t.askPest ? '・病害虫を聞く' : '') + (t.dailyPlace ? '・場所は毎日選ぶ' : '') +
       (t.places && t.places.length ? '・いつもの場所 ' + esc(placeText(t.places)) : t.place ? '・いつもの場所 ' + esc(t.place) : '') + (toList(t.to)[0] !== '全員' ? '・' + esc(toList(t.to).map(san).join('・')) + 'あて' : '') + '</span></span>' +
       '<button class="sub sm" type="button" data-tedit="' + esc(t.id) + '">直す</button></div>';
   }).join('') : '<div class="note">まだテンプレートがありません。</div>';
@@ -2354,6 +2530,7 @@ function renderTplEdit() {
     '<button class="sub" type="button" data-sadd>＋ 工程を追加</button>' +
     '<label class="inl"><input type="checkbox" data-tb="stepReport"' + (t.stepReport ? ' checked' : '') + '>退勤前の業務報告で、工程ごとに進み具合を選ぶ（外すと、作業全体で1回だけ選びます）</label>' +
     '<label class="inl"><input type="checkbox" data-tb="askPest"' + (t.askPest ? ' checked' : '') + '>この作業をした人に、退勤の報告で「病害虫を見ましたか？」と聞く</label>' +
+    '<label class="inl"><input type="checkbox" data-tb="dailyPlace"' + (t.dailyPlace ? ' checked' : '') + '>場所は毎日、社長が選ぶ（「今日の様子」の一番上に出ます）</label>' +
     '<label>注意すること（あれば）</label><textarea data-tf="caution" placeholder="例：手袋をつける">' + esc(t.caution) + '</textarea>' +
     '<label>終わったら確かめるチェック項目（1行に1つ。退勤のときに出ます）</label><textarea data-tf="checksText" placeholder="例：使った道具を片付けた">' + esc(t.checksText) + '</textarea>' +
     '<label>指示書に自動で入れる日</label><select data-tsch><option value="なし"' + (sch === 'なし' ? ' selected' : '') + '>自動では入れない</option><option value="毎日"' + (sch === '毎日' ? ' selected' : '') + '>毎日</option><option value="曜日"' + (sch === '曜日' ? ' selected' : '') + '>曜日を決める</option></select>' +
@@ -2453,7 +2630,7 @@ function saveTpl() {
   api('saveTemplate', {
     id: t.id, name: t.name, priority: t.priority, to: t.to, desc: t.desc, caution: t.caution,
     steps: steps.map(function (s) { return {n: s.n.trim(), t: s.t || '', p: s.p || ''}; }), checks: t.checksText.split('\n'),
-    schedule: t.schedule, seasonOnly: t.seasonOnly, use: t.use, stepReport: t.stepReport === true, askPest: t.askPest === true, places: t.places || []
+    schedule: t.schedule, seasonOnly: t.seasonOnly, use: t.use, stepReport: t.stepReport === true, askPest: t.askPest === true, dailyPlace: t.dailyPlace === true, places: t.places || []
   }, true).then(function (r) { tplEdit = null; $('tplEdit').style.display = 'none'; setBase(r.base); renderTplList(); adminMsg(r.message); }, adminFail);
 }
 
