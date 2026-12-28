@@ -757,7 +757,8 @@ function show(name) {
 function resetIdle() {
   clearTimeout(idleTimer);
   // 退勤の報告は、1分で戻さずに3分で自動の退勤にする（outTick）。指示書を使わない設定のときだけ、今までどおり1分で戻る
-  var ms = curScreen === 'admin' ? 10 * 60000 : (curScreen === 'pin' || curScreen === 'me' || (curScreen === 'out' && !outLimit)) ? 60000 : curScreen === 'done' ? (doneLong ? 20000 : 6000) : 0;
+  // 打刻しない人の「今日の報告」は、触らないまま3分で名前の一覧に戻る（書きかけは残る）
+  var ms = curScreen === 'admin' ? 10 * 60000 : curScreen === 'out' && me && me.noPunch ? 3 * 60000 : (curScreen === 'pin' || curScreen === 'me' || (curScreen === 'out' && !outLimit)) ? 60000 : curScreen === 'done' ? (doneLong ? 20000 : 6000) : 0;
   if (ms) idleTimer = setTimeout(idleFire, ms);
 }
 // カメラを開いているあいだ（5分まで）は、名前の一覧に戻さない
@@ -772,6 +773,7 @@ var ADMIN_PC = location.hash === '#admin';
 function getAdminSaved() { if (!ADMIN_PC) return ''; try { return localStorage.getItem('harukaen_tc_admin') || ''; } catch (e) { return ''; } }
 function setAdminSaved(k) { try { if (k && ADMIN_PC) localStorage.setItem('harukaen_tc_admin', k); else localStorage.removeItem('harukaen_tc_admin'); } catch (e) {} }
 function goHome() {
+  keepRep();
   who = ''; pin = ''; me = null; adminKey = ''; base = null; nCache = {}; nf = null; nBoards = {}; noteList = null;
   $('adminKeyInput').value = '';
   if (ADMIN_PC) {
@@ -818,7 +820,7 @@ function apiQuietAct(action, data) {
 function renderNames() {
   if (!staff.length) { $('names').innerHTML = '<div class="note">まだ従業員が登録されていません。下の「管理」から登録してください。</div>'; return; }
   $('names').innerHTML = staff.map(function (s, i) {
-    return '<button type="button" data-i="' + i + '">' + esc(s.name) + '<span class="chip s-' + esc(s.state) + '">' + esc(s.state) + '</span>' +
+    return '<button type="button" data-i="' + i + '">' + esc(s.name) + (s.state === NO_PUNCH ? '' : '<span class="chip s-' + esc(s.state) + '">' + esc(s.state) + '</span>') +
       (s.test ? '<span class="t">試験用</span>' : '') + '</button>';
   }).join('');
 }
@@ -862,6 +864,8 @@ function login() {
 }
 
 // ---- 自分の画面 ----
+// 打刻しない人（本人の決定 2026-12-28）：出勤・退勤はなく、指示と気づきを見て、「今日の報告」を好きなときに送る
+var NO_PUNCH = '打刻なし';
 function timesText(ps) {
   var out = [], bs = '';
   ps.forEach(function (p) {
@@ -877,6 +881,7 @@ function renderMe() {
   if (!me.loadedAt) me.loadedAt = Date.now();
   $('meName').textContent = me.name + 'さん';
   $('meState').textContent = me.state; $('meState').className = 'chip s-' + me.state;
+  $('meState').style.display = me.noPunch ? 'none' : '';
   $('meTimes').textContent = timesText(me.punches) + (me.state === '退勤済み' ? '\n今日の勤務：' + hmText(me.workMin) + (me.breakMin !== undefined ? '（休憩' + me.breakMin + '分）' : '') : '');
   $('meTimes').style.whiteSpace = 'pre-wrap';
   // 休憩を退勤のときに入れる形では、休憩開始のボタンを出さない
@@ -887,9 +892,11 @@ function renderMe() {
     '休憩中': '<button class="act a-be" type="button" data-act="休憩終了">休憩終了</button><button class="act a-out" type="button" data-act="退勤">退勤の報告へ →</button>' + PEST_BTN + SNAP_BTN,
     '退勤済み': '<div class="note">今日はもう退勤しています。打刻をまちがえたときは、管理者に伝えてください。</div>'
   };
+  acts[NO_PUNCH] = '<button class="act a-out" type="button" data-act="報告">' + (me.report ? '今日の報告を直す →' : '今日の報告 →') + '</button>' + PEST_BTN + SNAP_BTN;
   $('meActs').innerHTML = acts[me.state] || '';
   $('snapBox').style.display = 'none'; $('mePestBox').style.display = 'none';
   var sent = [];
+  if (me.report) sent.push('✓ 今日の報告を ' + me.report.time + ' に送りました');
   if (me.snaps && me.snaps.length) sent.push('今日送ったメモ・写真：' + me.snaps.length + '件（' + me.snaps.join('、') + '）');
   var myPests = (me.ask && me.ask.pests) || [];
   if (myPests.length) sent.push('今日送った病害虫の報告：' + myPests.map(function (x) { return x.kind + '（' + x.time + '）'; }).join('、'));
@@ -966,7 +973,7 @@ document.addEventListener('click', function (e) {
   noteImg(img.dataset.nfull, false).then(function (url) { if (curScreen === scr && $('zoom').classList.contains('on')) $('zoomImg').src = url; }, function () {});
 });
 function conf() { return me.conf || {mode: me.confirmed ? 'done' : 'first', removed: [], order: false, prevDate: '', sig: undefined}; }
-function working() { return me.state === '勤務中' || me.state === '休憩中'; }
+function working() { return me.state === '勤務中' || me.state === '休憩中' || !!me.noPunch; }
 // 「分かりました」を押してもらうところ：変わった作業の番号と、なくなった作業・順番（top）
 function ackNeeds() {
   var c = conf(), a = [];
@@ -1109,7 +1116,7 @@ $('meActs').addEventListener('click', function (e) {
   var b = e.target.closest('[data-act]');
   if (!b) return;
   var act = b.dataset.act;
-  if (act === '退勤') { openOut(); return; }
+  if (act === '退勤' || act === '報告') { openOut(); return; }
   if (act === '写真') { openSnapBox(); return; }
   if (act === '病害虫') { openMePest(); return; }
   api('punch', {name: who, pin: pin, type: act}).then(function (r) {
@@ -1248,45 +1255,77 @@ function clearOutSnap() { outSnap = null; $('outSnapPrevBox').style.display = 'n
 
 // ---- 退勤の報告 ----
 var outProg = [];
+// 打刻しない人の書きかけ（名前の一覧に戻っても、その日のうちはページを開いているあいだ残す）
+var repDraft = {};
+function repKey() { return me.name + '|' + me.today; }
+function keepRep() {
+  if (curScreen !== 'out' || !me || !me.noPunch) return;
+  repDraft[repKey()] = {progress: outProg.map(function (p) { return {name: p.name, place: p.place, priority: p.priority, status: p.status, note: p.note, steps: p.rep}; }), work: $('outWork').value, pest: outPest};
+}
+// 前に送った報告か書きかけを、同じ作業名で上から順に入れる。今の指示にない作業の報告も、消えないように残す
+function fillRep(src) {
+  var left = (src.progress || []).slice();
+  outProg.forEach(function (p) {
+    var k = -1;
+    left.forEach(function (x, i) { if (k < 0 && x && x.name === p.name) k = i; });
+    if (k < 0) return;
+    var x = left[k]; left[k] = null;
+    p.status = p.rep.length ? '' : x.status || ''; p.note = x.note || '';
+    p.rep.forEach(function (s) { (x.steps || []).forEach(function (y) { if (y.name === s.name) s.status = y.status || ''; }); });
+  });
+  left.filter(Boolean).forEach(function (x) {
+    if (!x.status && !x.note && !(x.steps || []).some(function (s) { return s.status; })) return;
+    outProg.push({name: x.name, place: x.place || '', priority: x.priority, status: x.status || '', note: x.note || '', askPest: false,
+      rep: (x.steps || []).map(function (s) { return {name: s.name, status: s.status || ''}; }), steps: []});
+  });
+}
 function openOut() {
+  var np = !!me.noPunch, draft = np ? repDraft[repKey()] : null;
   // 指示書を使わないときは休憩時間だけ。作業名だけのときは、進み具合と自由記入1つ（チェック項目・指示ごとのひとことはなし）
-  var simple = me.instOff;
+  var simple = me.instOff && !np;
   outProg = simple ? [] : me.items.map(function (it) {
     return {name: it.name || it.text.split('\n')[0], place: it.place || '', priority: it.priority, status: '', note: '', askPest: it.askPest,
       rep: (it.repSteps || []).map(function (n) { return {name: n, status: ''}; }),
       steps: it.tpl ? it.tpl.steps.map(function (s) { return s.n || String(s.t || '').split('\n')[0]; }) : []};
   });
-  $('outTitle').textContent = me.name + (simple ? 'さんの退勤' : 'さんの業務報告');
+  if (np && (draft || me.report)) fillRep(draft || me.report);
+  $('outTitle').textContent = me.name + (np ? 'さんの今日の報告' : simple ? 'さんの退勤' : 'さんの業務報告');
   $('outProgCard').style.display = outProg.length ? '' : 'none';
-  var seg = function (i, j) { return '<div class="seg" data-i="' + i + '"' + (j === undefined ? '' : ' data-j="' + j + '"') + '>' + PROGRESS.map(function (s) { return '<button type="button" data-st="' + s + '">' + s + '</button>'; }).join('') + '</div>'; };
+  var seg = function (i, j) { return '<div class="seg" data-i="' + i + '"' + (j === undefined ? '' : ' data-j="' + j + '"') + '>' + PROGRESS.map(function (s) { return '<button type="button" data-st="' + s + '"' + ((j === undefined ? outProg[i] : outProg[i].rep[j]).status === s ? ' class="on"' : '') + '>' + s + '</button>'; }).join('') + '</div>'; };
   $('outProg').innerHTML = outProg.map(function (p, i) {
     return '<div class="prog"><div class="ihead"><span class="inum">' + (i + 1) + '</span></div>' +
       (p.place ? '<div class="ploc">場所：' + esc(p.place) + '</div>' : '') + '<div class="iname" style="font-size:18px">' + esc(p.name) + '</div>' +
       (p.steps.length && !p.rep.length ? '<div class="ploc">→ ' + p.steps.map(esc).join('　→ ') + '</div>' : '') +
       // 工程ごとに報告する作業は、工程の数だけ選ぶ
       (p.rep.length ? p.rep.map(function (s, j) { return '<div class="repStep"><div class="rn">' + esc(s.name) + '</div>' + seg(i, j) + '</div>'; }).join('') : seg(i)) +
-      (me.nameOnly ? '' : '<input type="text" data-note="' + i + '" placeholder="ひとこと（あれば）例：3番は明日やります">') + '</div>';
+      (me.nameOnly ? '' : '<input type="text" data-note="' + i + '" value="' + esc(p.note) + '" placeholder="ひとこと（あれば）例：3番は明日やります">') + '</div>';
   }).join('');
   $('outChkCard').style.display = me.checks.length ? '' : 'none';
   $('outChk').innerHTML = me.checks.map(function (c, i) { return '<label class="chk"><input type="checkbox" data-c="' + i + '">' + esc(c) + '</label>'; }).join('');
-  $('outWork').value = '';
+  $('outWork').value = np ? (draft || me.report || {work: ''}).work : '';
   // 指示書を使わないときは、作業内容の欄も出さない（休憩時間だけ）
   $('outWorkBox').style.display = simple ? 'none' : '';
-  $('outSnapBox').style.display = simple ? 'none' : '';
+  // 打刻しない人は、写真を「メモ・写真で報告」からいつでも送れるので、ここには出さない
+  $('outSnapBox').style.display = simple || np ? 'none' : '';
   clearOutSnap();
   // 指示書を使わないとき（休憩時間だけ）は、ボタンは「退勤する」
   $('outBtn').textContent = simple ? '退勤する' : '報告して退勤する';
   $('outNote').textContent = simple ? (me.askBreak ? '今日の休憩時間を選んでから「退勤する」を押してください。' : '「退勤する」を押してください。') : '今日の仕事を報告してから退勤します。一番下の「報告して退勤する」を押すと退勤になります。3分たつと、自動で退勤になります。';
-  outPest = {answer: '', list: []}; drawOutPest();
+  if (np) {
+    $('outBtn').textContent = '報告を送る';
+    $('outNote').textContent = '今日したことを報告します。一番下の「報告を送る」を押してください。あとから直したり、書き足したりできます。';
+  }
+  $('outBack').textContent = np ? '戻る（書きかけは残ります）' : 'まだ退勤しない（戻る）';
+  outPest = draft ? draft.pest : {answer: '', list: []}; drawOutPest();
   outVoice = !simple && me.ask && me.ask.voice ? {q: me.ask.voice.q, type: me.ask.voice.type, answer: '', vars: [], memo: '', photo: ''} : null;
   drawOutVoice();
   // 休憩時間（退勤のときに入れる形で、今日は休憩を打刻していないとき）
   outBrk = null;
-  $('outBrkCard').style.display = me.askBreak ? '' : 'none';
+  $('outBrkCard').style.display = me.askBreak && !np ? '' : 'none';
   Array.prototype.forEach.call($('outBrk').children, function (x) { x.classList.remove('on'); });
   $('outBrkIn').style.display = 'none'; $('outBrkMin').value = '';
   setMsg('outStatus', '');
-  outLimit = !simple; outUsed = 0; outLast = Date.now(); outDue = 0; outSending = false; outTries = 0;
+  outLimit = !simple && !np; outUsed = 0; outLast = Date.now(); outDue = 0; outSending = false; outTries = 0;
   show('out');
 }
 var outBrk = null;
@@ -1334,6 +1373,8 @@ function outAuto() {
 var outPest = {answer: '', list: []}, outVoice = null;
 // 手入れ・収穫を「終わった」「途中まで」にした人にだけ聞く（工程ごとの報告は、どれか1つでも）
 function outPestAsk() {
+  // 打刻しない人が報告を直すとき：もう答えていれば聞かない（増えた分は「病害虫を見つけた」から送る）
+  if (me.report && me.report.pest) return false;
   return outProg.some(function (p) { return p.askPest && (p.rep.length ? p.rep : [p]).some(function (x) { return x.status === '終わった' || x.status === '途中まで'; }); });
 }
 function drawOutPest() {
@@ -1424,10 +1465,28 @@ $('outProg').addEventListener('click', function (e) {
   $('outPestCard').style.display = outPestAsk() ? '' : 'none';
 });
 $('outProg').addEventListener('input', function (e) { if (e.target.dataset.note !== undefined) outProg[Number(e.target.dataset.note)].note = e.target.value; });
-$('outBack').addEventListener('click', function () { outDue = 0; show('me'); });
+$('outBack').addEventListener('click', function () { outDue = 0; keepRep(); show('me'); });
+// 打刻しない人の「今日の報告」を送る
+function sendRep() {
+  var lack = outLack();
+  if (lack) { setMsg('outStatus', lack[0], true); $(lack[1]).scrollIntoView({behavior: 'smooth'}); return; }
+  var none = outProg.reduce(function (n, p) { return n + (p.rep.length ? p.rep : [p]).filter(function (x) { return !x.status; }).length; }, 0);
+  var all = outProg.reduce(function (n, p) { return n + (p.rep.length || 1); }, 0);
+  if (none === all && !$('outWork').value.trim() && !outProg.some(function (p) { return p.note; })) { setMsg('outStatus', '進み具合を選ぶか、「ほかにした作業」に書いてください。', true); return; }
+  var go = none ? ask('進み具合を選んでいないところが' + none + 'つあります。\nこのまま送りますか？（あとから直せます）', 'このまま送る', '戻って入れる') : Promise.resolve(true);
+  go.then(function (ok) {
+    if (!ok || curScreen !== 'out') return;
+    var data = outData(), key = repKey();
+    data.date = me.today; delete data.checks;
+    outSending = true; setMsg('outStatus', '送っています…');
+    api('sendReport', data).then(function (r) { outSending = false; delete repDraft[key]; curScreen = 'sent'; me = r.person; done(r.message); },
+      function (e) { outSending = false; setMsg('outStatus', '送れませんでした。もう一度押してください。\n（' + e.message + '）', true); });
+  });
+}
 $('outBtn').addEventListener('click', function () {
   var brk;
   if (outSending) return;
+  if (me.noPunch) { sendRep(); return; }
   // 3分たったあと（自動で送れなかったとき）は、そこまでの内容で、3分たった時刻の退勤にする
   if (outDue) { outTries = 2; outAuto(); return; }
   if (me.askBreak) {
@@ -1583,9 +1642,9 @@ function renderToday() {
     return '<tr><td><b>' + esc(s.name) + '</b>' + (s.test ? '<br><span class="note">試験用</span>' : '') +
       // 写真の報告が来ていたら印（押すと「打刻と報告」で見られる）
       (s.snaps && s.snaps.length ? '<br><button type="button" class="snapMark" data-snapday style="border:0;cursor:pointer">📷 メモ・写真 ' + s.snaps.length + '件</button>' : '') +
-      (s.voice ? '<br><button type="button" class="snapMark" data-snapday style="border:0;cursor:pointer;margin-top:3px">💬 お客さんの声</button>' : '') + '</td><td><span class="chip s-' + esc(s.state) + '">' + esc(s.state) + '</span></td>' +
+      (s.voice ? '<br><button type="button" class="snapMark" data-snapday style="border:0;cursor:pointer;margin-top:3px">💬 お客さんの声</button>' : '') + '</td><td>' + (s.noPunch ? '―' : '<span class="chip s-' + esc(s.state) + '">' + esc(s.state) + '</span>') + '</td>' +
       '<td class="n">' + esc(s.in || '―') + '</td><td class="n">' + esc(s.out || '―') + '</td><td class="n">' + (s.out ? hmShort(s.workMin) : '―') + '</td>' +
-      '<td class="n">' + (s.timeout ? '<span class="warn">3分で確認<br>できず（' + esc(s.timeout) + '）</span>' : s.unseen ? '<span class="warn">変更をまだ<br>見ていない</span>' : s.confirmed ? '✓ ' + esc(s.confirmed) : (s.state === '出勤前' || base.settings.instMode === '使わない' ? '―' : '<span class="warn">まだ</span>')) + '</td>' +
+      '<td class="n">' + (s.timeout ? '<span class="warn">3分で確認<br>できず（' + esc(s.timeout) + '）</span>' : s.unseen ? '<span class="warn">変更をまだ<br>見ていない</span>' : s.confirmed ? '✓ ' + esc(s.confirmed) : (s.state === '出勤前' || s.noPunch || base.settings.instMode === '使わない' ? '―' : '<span class="warn">まだ</span>')) + '</td>' +
       '<td class="n">' + (s.reported ? '✓' : '―') + '</td></tr>';
   }).join('') : '<tr><td colspan="7" class="note">従業員が登録されていません。</td></tr>';
   $('forgot').innerHTML = base.forgot.length ? base.forgot.map(function (f) {
@@ -2224,8 +2283,8 @@ function renderDay() {
   var people = dayData.people.filter(function (p) { return p.punches.length || staffNames().indexOf(p.name) >= 0; });
   $('dayPeople').innerHTML = people.map(function (p, pi) {
     var c = p.calc;
-    var h = '<div class="card"><div class="meHead"><span class="nm" style="font-size:20px">' + esc(p.name) + '</span><span class="chip s-' + esc(c.state) + '">' + esc(c.state) + '</span></div>';
-    h += '<div class="times">' + (c.in ? '勤務 <b>' + hmText(c.workMin) + '</b>（休憩 ' + c.breakMin + '分）' : '打刻なし') + (p.confirmed ? '　指示の確認 ' + esc(p.confirmed) : '') + '</div>';
+    var h = '<div class="card"><div class="meHead"><span class="nm" style="font-size:20px">' + esc(p.name) + '</span>' + (p.noPunch ? '' : '<span class="chip s-' + esc(c.state) + '">' + esc(c.state) + '</span>') + '</div>';
+    h += '<div class="times">' + (c.in ? '勤務 <b>' + hmText(c.workMin) + '</b>（休憩 ' + c.breakMin + '分）' : p.noPunch ? '' : '打刻なし') + (p.confirmed ? '　指示の確認 ' + esc(p.confirmed) : '') + '</div>';
     if (c.warn.length) h += '<div class="warn">⚠ ' + esc(c.warn.join('・')) + '</div>';
     // 業務の予定終了（目安）より遅かったとき
     var pe = dayData.info && dayData.info.season ? dayData.info.end : '', over = pe && c.out && c.state === '退勤済み' ? toMin(c.out) - toMin(pe) : 0;
@@ -2243,7 +2302,7 @@ function renderDay() {
         '<div class="row"><button class="sub" type="button" data-epcancel>やめる</button><button class="primary" type="button" data-epsave="' + esc(x.id) + '">直す</button></div></div>';
       return row;
     }).join('');
-    h += '<details style="margin-top:10px"><summary class="note">＋ 打刻を足す（押し忘れなど）</summary><div class="inline"><div class="row">' +
+    if (!p.noPunch) h += '<details style="margin-top:10px"><summary class="note">＋ 打刻を足す（押し忘れなど）</summary><div class="inline"><div class="row">' +
       '<div><label>種類</label><select id="apType' + pi + '"><option>出勤</option><option>休憩開始</option><option>休憩終了</option><option>退勤</option></select></div>' +
       '<div><label>時刻</label><input type="time" id="apTime' + pi + '"></div></div>' +
       '<label>休憩（分）（退勤を足すときだけ。空欄＝休憩の打刻から計算）</label><input type="number" min="0" max="600" id="apBrk' + pi + '" placeholder="例：15">' +
@@ -2251,7 +2310,7 @@ function renderDay() {
       '<button class="primary" type="button" data-add="' + pi + '" data-name="' + esc(p.name) + '">足す</button></div></details>';
     if (p.report) {
       var r = p.report;
-      h += '<h3 style="margin-top:14px">退勤の報告' + (r.time ? '（' + esc(r.time) + '）' : '') + '</h3>';
+      h += '<h3 style="margin-top:14px">' + (p.noPunch ? '今日の報告' : '退勤の報告') + (r.time ? '（' + esc(r.time) + '）' : '') + '</h3>';
       if (r.progress.length) h += '<table><tbody>' + r.progress.map(function (x, xi) {
         return '<tr><td><b>' + (xi + 1) + '.</b> ' + (x.place ? '<span class="note">' + esc(x.place) + '</span> ' : '') + esc(x.name) + (x.note ? '<br><span class="note">' + esc(x.note) + '</span>' : '') + '</td><td class="n"><b>' + (x.steps && x.steps.length ? '' : esc(x.status || '未回答')) + '</b></td></tr>' +
           (x.steps || []).map(function (s) { return '<tr><td style="padding-left:26px">・' + esc(s.name) + '</td><td class="n"><b>' + esc(s.status || '未回答') + '</b></td></tr>'; }).join('');
@@ -2341,9 +2400,9 @@ function logPersonHtml(p, date, head) {
   var today = logData.today;
   var h = '<div class="logP"><div class="tmHead" style="font-size:17px"><span>' + head + '</span><span class="note">' +
     (p.in ? (p.segs && p.segs.length > 1 ? p.segs.map(function (s) { return esc(s.in) + '〜' + esc(s.out || '―'); }).join('、') : esc(p.in) + '〜' + esc(p.out || '―')) +
-      (p.out ? '　勤務 ' + hmText(p.workMin) + '（休憩 ' + p.breakMin + '分）' : '') : (date > today ? 'これからの日' : date === today ? 'まだ出勤していません' : '打刻なし')) + '</span></div>';
+      (p.out ? '　勤務 ' + hmText(p.workMin) + '（休憩 ' + p.breakMin + '分）' : '') : p.noPunch ? (p.report ? '報告 ' + esc(p.report.time) : date > today ? 'これからの日' : '') : (date > today ? 'これからの日' : date === today ? 'まだ出勤していません' : '打刻なし')) + '</span></div>';
   if (p.warn && p.warn.length) h += '<div class="warn">⚠ ' + esc(p.warn.join('・')) + '</div>';
-  if (p.items.length) h += '<div class="note">指示の確認：' + (p.confirmed ? '✓ ' + esc(p.confirmed) : 'まだ') + '</div>';
+  if (p.items.length && (!p.noPunch || p.confirmed || date >= today)) h += '<div class="note">指示の確認：' + (p.confirmed ? '✓ ' + esc(p.confirmed) : 'まだ') + '</div>';
   var prog = p.report ? p.report.progress.slice() : [];
   p.items.forEach(function (it, k) {
     // 報告は、同じ作業名で上から順に結びつける
@@ -2352,7 +2411,7 @@ function logPersonHtml(p, date, head) {
     var key = it.name || (it.text || '').split('\n')[0];
     prog.forEach(function (x, xi) { if (pi < 0 && x && x.name === key) pi = xi; });
     var rp = pi >= 0 ? prog[pi] : null; if (pi >= 0) prog[pi] = null;
-    var st = rp ? (rp.steps && rp.steps.length ? '' : (rp.status || '未回答')) : (p.report || p.out) ? '報告なし' : (!p.in && date < today) ? '出勤なし' : 'まだ';
+    var st = rp ? (rp.steps && rp.steps.length ? '' : (rp.status || '未回答')) : (p.report || p.out) ? '報告なし' : (!p.in && date < today) ? (p.noPunch ? '' : '出勤なし') : 'まだ';
     h += '<div class="logI"><b>' + (k + 1) + '.</b> ' + esc(it.name || it.text.split('\n')[0] || '自由に書いた指示') + (it.place ? ' <span class="note">' + esc(it.place) + '</span>' : '') +
       (st ? '　<span class="r' + (st === 'できなかった' || st === '未回答' || st === '報告なし' ? ' no' : '') + '"' + (st === '出勤なし' || st === 'まだ' ? ' style="color:#7a8691"' : '') + '>' + esc(st) + '</span>' : '') +
       (it.steps && it.steps.length && !(rp && rp.steps && rp.steps.length) ? '<br><span class="note">工程：' + esc(it.steps.join('・')) + '</span>' : '') +
@@ -3033,15 +3092,15 @@ var staffEdit = null;
 function renderStaffList() {
   $('staffList').innerHTML = base.staff.length ? base.staff.map(function (s, i) {
     return '<div class="listRow"><span><span class="nm">' + esc(s.name) + '</span>' + (s.test ? ' <span class="chip s-休憩中">試験用</span>' : '') +
-      (s.active ? '' : ' <span class="chip s-出勤前">退社</span>') + (s.group ? ' <span class="chip s-勤務中">' + esc(s.group) + 'グループ</span>' : '') + '<br><span class="note">暗証番号 ' + esc(s.pin || '未設定') +
+      (s.active ? '' : ' <span class="chip s-出勤前">退社</span>') + (s.group ? ' <span class="chip s-勤務中">' + esc(s.group) + 'グループ</span>' : '') + (s.noPunch ? ' <span class="chip s-退勤済み">打刻しない</span>' : '') + '<br><span class="note">暗証番号 ' + esc(s.pin || '未設定') +
       (s.joined ? '・入社 ' + esc(s.joined) : '') + (s.left ? '・退社 ' + esc(s.left) : '') + '</span></span>' +
       '<button class="sub sm" type="button" data-sedit="' + i + '">直す</button></div>';
   }).join('') : '<div class="note">まだ登録されていません。</div>';
   if (staffEdit) renderStaffEdit();
 }
 function openStaff(s) {
-  staffEdit = s ? {orig: s.name, name: s.name, call: s.call || '', pin: s.pin, active: s.active, test: s.test, joined: s.joined, left: s.left, order: s.order === null ? '' : s.order, group: s.group || '', limit: s.limit || ''}
-    : {orig: '', name: '', call: '', pin: '', active: true, test: false, joined: base.today, left: '', order: '', group: '', limit: ''};
+  staffEdit = s ? {orig: s.name, name: s.name, call: s.call || '', pin: s.pin, active: s.active, test: s.test, joined: s.joined, left: s.left, order: s.order === null ? '' : s.order, group: s.group || '', limit: s.limit || '', noPunch: !!s.noPunch}
+    : {orig: '', name: '', call: '', pin: '', active: true, test: false, joined: base.today, left: '', order: '', group: '', limit: '', noPunch: false};
   renderStaffEdit();
   $('staffEdit').style.display = '';
   $('staffEdit').scrollIntoView({behavior: 'smooth'});
@@ -3061,6 +3120,7 @@ function renderStaffEdit() {
     '<div class="row"><div><label>入社日</label><input type="date" id="seJoined" value="' + esc(s.joined) + '"></div><div><label>退社日</label><input type="date" id="seLeft" value="' + esc(s.left) + '"></div></div>' +
     '<label>並び順（小さい数ほど上。空欄なら最後）</label><input type="number" id="seOrder" value="' + esc(s.order) + '">' +
     '<label class="inl"><input type="checkbox" id="seActive"' + (s.active ? ' checked' : '') + '>在籍（外すと名前の一覧に出なくなります。過去の記録は残ります）</label>' +
+    '<label class="inl"><input type="checkbox" id="seNoPunch"' + (s.noPunch ? ' checked' : '') + '>打刻しない（出勤・退勤・休憩はなし。指示と気づきを見て、「今日の報告」だけを送ります。月の集計と年の残りには出ません）</label>' +
     '<label class="inl"><input type="checkbox" id="seTest"' + (s.test ? ' checked' : '') + '>試験用</label>' +
     '<button class="primary" type="button" id="seSave">保存</button>' +
     '<div class="row"><button class="sub" type="button" id="seClose">やめる</button>' + (s.orig && s.test ? '<button class="sub danger" type="button" id="seDel">この人を消す</button>' : '<span></span>') + '</div>';
@@ -3076,7 +3136,7 @@ $('staffEdit').addEventListener('click', function (e) {
     go.then(function (ok) {
       if (!ok) return;
       api('saveStaff', {orig: staffEdit.orig, name: $('seName').value.trim(), call: $('seCall').value.trim(), pin: pinV, joined: $('seJoined').value, left: left,
-        group: $('seGroup').value, limit: $('seLimit').value.trim(), order: $('seOrder').value, active: active, test: $('seTest').checked}, true)
+        group: $('seGroup').value, limit: $('seLimit').value.trim(), order: $('seOrder').value, active: active, test: $('seTest').checked, noPunch: $('seNoPunch').checked}, true)
         .then(function (r) { staffEdit = null; $('staffEdit').style.display = 'none'; setBase(r.base); renderStaffList(); adminMsg(r.message); }, adminFail);
     });
   } else if (id === 'seDel') {
