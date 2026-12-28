@@ -667,7 +667,7 @@ td.n,th.n{text-align:center;white-space:nowrap}
         <div class="note">「使わない」にすると、打刻だけになります（出勤しても指示は出ず、退勤は休憩時間を入れるだけ）。「作業名だけ」は、出勤すると今日の作業名と場所だけが出ます（「確認しました」は押してもらう。工程・説明・チェック項目はなし）。退勤の前に、業務報告（指示ごとの進み具合と、自由に書く欄）が出ます。作った指示書・テンプレート・チェック項目は消えないので、「使う」に戻せばそのまま使えます。</div>
         <select id="instMode"></select>
         <h2 style="margin-top:18px">指示の見せ方</h2>
-        <div class="note">「短く」にすると、従業員の画面には、作業名・場所・変わったところ・直すこと・大事なこと・工程の名前だけが出ます。工程のやり方・図解・注意は出なくなるので、先に「テンプレート」から「作業のやり方の表」を印刷して貼ってください。</div>
+        <div class="note">「短く」にすると、従業員の画面には、作業名・場所・工程の名前と、あるときだけ「変わったところ」「直すこと」「その日の強調」が出ます。大事なこと・工程のやり方・図解・注意は出なくなるので、先に「テンプレート」から「作業のやり方の表」を印刷して貼ってください。</div>
         <select id="howMode"></select>
         <h2 style="margin-top:18px">直売の開始時刻</h2>
         <div class="note">シーズン中、指示の一番上に毎日出ます。違う日だけ、その日の指示書で直してください。</div>
@@ -1095,18 +1095,28 @@ function instHtml(it, i) {
   var fold = !chg && (c.mode === 'same' || c.mode === 'changed' || c.mode === 'again' || (c.mode === 'done' && !!c.prevDate));
   var title = it.name || String(it.text || '').split('\n')[0];
   var pend = it.pending ? '<div class="pend">場所は社長に確認してください</div>' : '';
+  // 「短く」のときは、開かなくても工程が見えるようにする（本人の決定 2026-12-29：場所と工程だけでよい）
+  if (fold && me.short) return '<div class="inst same"><div class="sameHead"><span class="inum">' + (i + 1) + '</span><span>' + esc(title) + '</span>' +
+    (it.place ? '<span class="sp">' + esc(it.place) + '</span>' : '') + (it.cond ? '<span class="sp" style="color:#7a4c06">（' + esc(it.cond) + '）</span>' : '') +
+    '<span class="op" style="color:#6b7780">前回と同じ</span></div>' + pend + notesHtml(i) + mustHtml(it) + instBody(it, i) + '</div>';
   if (fold) return '<div class="inst same"><button type="button" class="sameHead" data-fold="' + i + '"><span class="inum">' + (i + 1) + '</span><span>' + esc(title) + '</span>' +
     (it.place ? '<span class="sp">' + esc(it.place) + '</span>' : '') + (it.cond ? '<span class="sp" style="color:#7a4c06">（' + esc(it.cond) + '）</span>' : '') +
     '<span class="op">' + (it.pending ? 'やり方は' : '') + '前回と同じ　開く ▼</span></button>' + pend + notesHtml(i) + mustHtml(it) + '<div id="fold' + i + '" style="display:none">' + instBody(it, i) + '</div></div>';
   return '<div class="inst' + (chg ? ' chg' : '') + '"><div class="ihead"><span class="inum">' + (i + 1) + '</span>' +
     '<span class="to' + (toList(it.to)[0] === '全員' ? '' : ' me') + '">' + esc(toLabel(it.to)) + '</span></div>' +
     placeHtml(it) + pend + (it.name ? '<div class="iname">' + esc(it.name) + '</div>' : '') +
-    (chg ? '<div class="chgBox"><small>変わったところ</small>' + it.changes.map(function (x) { return '<div>' + esc(x) + '</div>'; }).join('') + '</div>' : '') +
+    (chg ? '<div class="chgBox"><small>変わったところ</small>' + shownChanges(it.changes).map(function (x) { return '<div>' + esc(x) + '</div>'; }).join('') + '</div>' : '') +
     notesHtml(i) + mustHtml(it) + instBody(it, i) + (chg ? ackBtnHtml(String(i)) : '') + '</div>';
 }
-// 大事なこと：作業ごとの「いつもの大事なこと」と、その日の強調。縮めた作業でも見せる
+// 「短く」のときは、大事なことの文を出さず、貼ってある表を見てもらう
+function shownChanges(list) {
+  if (!me.short) return list;
+  var see = 'やり方が変わりました（貼ってある表を見てください）', out = list.filter(function (x) { return !/^大事なこと/.test(x); });
+  return out.length === list.length || out.some(function (x) { return x.indexOf('貼ってある表') >= 0; }) ? out : out.concat([see]);
+}
+// 大事なこと：作業ごとの「いつもの大事なこと」（「短く」のときは出さない。紙に書いてある）と、その日の強調。縮めた作業でも見せる
 function mustHtml(it) {
-  return (it.must ? '<div class="must"><small>大事なこと</small>' + esc(it.must) + '</div>' : '') + (it.emph ? '<div class="emph">★ ' + esc(it.emph) + '</div>' : '');
+  return (it.must && !me.short ? '<div class="must"><small>大事なこと</small>' + esc(it.must) + '</div>' : '') + (it.emph ? '<div class="emph">★ ' + esc(it.emph) + '</div>' : '');
 }
 function instBody(it, i) {
   var html = '';
@@ -1125,6 +1135,7 @@ function instBody(it, i) {
   if (t && t.caution) html += '<div class="caution">⚠ ' + esc(t.caution) + '</div>';
   if (t && t.desc) html += '<button class="sub sm" type="button" data-steps="' + i + '">作業の説明を見る</button><div class="steps" id="steps' + i + '" style="display:none"><div class="desc">' + esc(t.desc) + '</div></div>';
   // 縮めたときも、その日の条件は中で見られるように
+  if (!html && me.short) return '';
   return html || '<div class="note">' + (it.cond ? '条件：' + esc(it.cond) : 'くわしい内容はありません。') + '</div>';
 }function placeHtml(it) {
   if (!it.place && !it.cond) return '';
@@ -2146,7 +2157,7 @@ function instLongHtml() {
     instItems.filter(function (it) { return whoSees(it, st.name); }).forEach(function (it) {
       var t = it.templateId ? tplById(it.templateId) : null;
       tids.push(it.templateId);
-      n += [t ? t.name + (t.must || '') : '', it.places.length ? placeText(it.places) : it.placeText || '', it.cond, it.emph, it.text, it.steps.join('・')].join('').length;
+      n += [t ? t.name : '', it.places.length ? placeText(it.places) : it.placeText || '', it.cond, it.emph, it.text, it.steps.join('・')].join('').length;
     });
     (noteList || []).forEach(function (x) { if (x.name === st.name && noteIsOpen(x) && (!x.tid || tids.indexOf(x.tid) >= 0)) n += (x.text + x.next).length; });
     return {name: st.name, n: n};
@@ -3053,7 +3064,7 @@ function renderTplEdit() {
     '<label>作業名</label><input type="text" data-tf="name" value="' + esc(t.name) + '" placeholder="例：ランナー回し">' +
     '<label>ふだんのあて先（何人でも選べます）</label>' + toButtons(t.to, 'data-tto') +
     tplPlaceHtml(t) +
-    '<label>いつもの大事なこと（1つだけ。40字まで）</label><div class="note">指示の画面に、毎日大きく出ます。いちばん守ってほしいことを短く書いてください。</div><input type="text" data-tf="must" maxlength="40" value="' + esc(t.must || '') + '" placeholder="例：手袋をつける">' +
+    '<label>いつもの大事なこと（1つだけ。40字まで）</label><div class="note">「作業のやり方の表」の一番上に大きく出ます。いちばん守ってほしいことを短く書いてください（「指示の見せ方」が「くわしく」のときは、指示の画面にも出ます）。</div><input type="text" data-tf="must" maxlength="40" value="' + esc(t.must || '') + '" placeholder="例：手袋をつける">' +
     '<label>説明（あれば）</label><textarea data-tf="desc" placeholder="例：伸びたランナーを、ベッドの外側へ回す作業です">' + esc(t.desc) + '</textarea>' +
     '<label>工程</label><div class="note">指示書では、この中からその日にやる工程を選べます。名前は短く、やり方・ねらいは詳しく書いてください。</div>' + t.steps.map(function (s, i) {
       var img = s.preview || (s.p ? photoUrl(s.p, 800) : '');
