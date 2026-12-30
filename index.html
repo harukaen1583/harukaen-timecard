@@ -2229,7 +2229,7 @@ function instChanges() {
     b.forEach(function (y) {
       var x = find(a, y.k);
       if (!x) { put(y.n + '：前回はなかった作業', st.name); return; }
-      if (!y.w && x.p !== y.p) { var none = onBoard(y.k.split('#')[0], '') ? 'ホワイトボードで確認' : '指定なし'; put(y.n + 'の場所：' + (y.p || none) + '（前は ' + (x.p || none) + '）', st.name); }
+      if (!y.w && x.p !== y.p) { var none = onBoard(y.k.split('#')[0], '') ? 'ホワイトボードで確認' : '指定なし'; put(y.n + 'の場所：' + (y.p || none), st.name); }
       var add = y.s.filter(function (k) { return x.s.indexOf(k) < 0; }), del = x.s.filter(function (k) { return y.s.indexOf(k) < 0; });
       if (add.length) put(y.n + '：増えた工程 ' + add.join('・'), st.name);
       if (del.length) put(y.n + '：やらない工程 ' + del.join('・'), st.name);
