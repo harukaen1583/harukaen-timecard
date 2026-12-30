@@ -1199,6 +1199,10 @@ function toLabel(to) {
   var list = mine.concat(a.filter(function (n) { return !me || n !== me.name; }));
   return list.map(function (n) { return calls[n] || n; }).join('と') + 'へ';
 }
+// 指示書で場所を決めていないときは、ホワイトボードで確認してもらう作業（手入れ。本人の決定 2026-12-31。GAS の BOARD_TPL と同じ）
+var BOARD_TPL = 'T2';
+function onBoard(tid, place) { return tid === BOARD_TPL && !place; }
+function foldPlace(it) { var p = it.place || (onBoard(it.tid, it.place) ? '場所はホワイトボードで確認' : ''); return p ? '<span class="sp">' + esc(p) + '</span>' : ''; }
 function instHtml(it, i) {
   var c = conf(), chg = !!(it.changes && it.changes.length);
   // 前回と同じ作業は、作業名と場所の1行に縮める（前回がない人・作業は全部開く）。場所がまだの作業は、赤い字も見せる
@@ -1207,10 +1211,10 @@ function instHtml(it, i) {
   var pend = it.pending ? '<div class="pend">場所は社長に確認してください</div>' : '';
   // 「短く」のときは、開かなくても工程が見えるようにする（本人の決定 2026-12-29：場所と工程だけでよい）
   if (fold && me.short) return '<div class="inst same"><div class="sameHead"><span class="inum">' + (i + 1) + '</span><span>' + esc(title) + '</span>' +
-    (it.place ? '<span class="sp">' + esc(it.place) + '</span>' : '') + (it.cond ? '<span class="sp" style="color:#7a4c06">（' + esc(it.cond) + '）</span>' : '') +
+    foldPlace(it) + (it.cond ? '<span class="sp" style="color:#7a4c06">（' + esc(it.cond) + '）</span>' : '') +
     '<span class="op" style="color:#6b7780">前回と同じ</span></div>' + pend + notesHtml(i) + mustHtml(it) + instBody(it, i) + '</div>';
   if (fold) return '<div class="inst same"><button type="button" class="sameHead" data-fold="' + i + '"><span class="inum">' + (i + 1) + '</span><span>' + esc(title) + '</span>' +
-    (it.place ? '<span class="sp">' + esc(it.place) + '</span>' : '') + (it.cond ? '<span class="sp" style="color:#7a4c06">（' + esc(it.cond) + '）</span>' : '') +
+    foldPlace(it) + (it.cond ? '<span class="sp" style="color:#7a4c06">（' + esc(it.cond) + '）</span>' : '') +
     '<span class="op">' + (it.pending ? 'やり方は' : '') + '前回と同じ　開く ▼</span></button>' + pend + notesHtml(i) + mustHtml(it) + '<div id="fold' + i + '" style="display:none">' + instBody(it, i) + '</div></div>';
   return '<div class="inst' + (chg ? ' chg' : '') + '"><div class="ihead"><span class="inum">' + (i + 1) + '</span>' +
     '<span class="to' + (toList(it.to)[0] === '全員' ? '' : ' me') + '">' + esc(toLabel(it.to)) + '</span></div>' +
@@ -1248,8 +1252,9 @@ function instBody(it, i) {
   if (!html && me.short) return '';
   return html || '<div class="note">' + (it.cond ? '条件：' + esc(it.cond) : 'くわしい内容はありません。') + '</div>';
 }function placeHtml(it) {
-  if (!it.place && !it.cond) return '';
-  return '<div class="iplace"><span class="plab">場所</span>' + esc(it.place || '') + (it.cond ? '<span class="cond">（' + esc(it.cond) + '）</span>' : '') + '</div>';
+  var p = it.place || (onBoard(it.tid, it.place) ? 'ホワイトボードで確認' : '');
+  if (!p && !it.cond) return '';
+  return '<div class="iplace"><span class="plab">場所</span>' + esc(p) + (it.cond ? '<span class="cond">（' + esc(it.cond) + '）</span>' : '') + '</div>';
 }
 $('meInst').addEventListener('click', function (e) {
   var ak = e.target.closest('[data-ack]');
@@ -2140,7 +2145,7 @@ function flashItem(i) {
 var placeOpen = -1;
 function placeEdHtml(it, i) {
   var txt = it.places.length ? placeText(it.places) : it.placeText;
-  var h = '<label>場所</label><div class="ploc" style="font-size:16px">' + (txt ? esc(txt) : instPending(it) ? '<span class="warn">まだ決まっていません（従業員には「場所は社長に確認してください」と出ます）</span>' : '<span class="note">（決めていない）</span>') + '</div>';
+  var h = '<label>場所</label><div class="ploc" style="font-size:16px">' + (txt ? esc(txt) : instPending(it) ? '<span class="warn">まだ決まっていません（従業員には「場所は社長に確認してください」と出ます）</span>' : onBoard(it.templateId, '') ? '<span class="note">（決めていない。従業員には「ホワイトボードで確認」と出ます）</span>' : '<span class="note">（決めていない）</span>') + '</div>';
   if (placeOpen !== i) return h + '<button class="sub sm" type="button" data-plopen>場所を選ぶ</button>' +
     '<label>その日の条件（あれば）</label><input type="text" data-f="cond" value="' + esc(it.cond) + '" placeholder="例：昨日お客さんが入ったところ">';
   var used = {};
@@ -2224,7 +2229,7 @@ function instChanges() {
     b.forEach(function (y) {
       var x = find(a, y.k);
       if (!x) { put(y.n + '：前回はなかった作業', st.name); return; }
-      if (!y.w && x.p !== y.p) put(y.n + 'の場所：' + (x.p || '指定なし') + ' → ' + (y.p || '指定なし'), st.name);
+      if (!y.w && x.p !== y.p) { var none = onBoard(y.k.split('#')[0], '') ? 'ホワイトボードで確認' : '指定なし'; put(y.n + 'の場所：' + (y.p || none) + '（前は ' + (x.p || none) + '）', st.name); }
       var add = y.s.filter(function (k) { return x.s.indexOf(k) < 0; }), del = x.s.filter(function (k) { return y.s.indexOf(k) < 0; });
       if (add.length) put(y.n + '：増えた工程 ' + add.join('・'), st.name);
       if (del.length) put(y.n + '：やらない工程 ' + del.join('・'), st.name);
@@ -2892,7 +2897,7 @@ function boardHtml(people) {
           var all = t && t.steps.length && it.steps.length >= t.steps.length;
           return (via ? '<div class="bv">' + esc(via) + '</div>' : '') +
             // 「全体」は書かない（ハウスの名前だけで分かる。本人 2026-12-20）
-            (it.pending ? '<div class="warn">場所：まだ</div>' : '') + (it.place ? '<div class="bp">場所：' + esc(String(it.place).replace(/\s*全体/g, '')) + '</div>' : '') +
+            (it.pending ? '<div class="warn">場所：まだ</div>' : '') + (onBoard(it.tid, it.place) ? '<div class="bp">場所：ホワイトボードで確認</div>' : '') + (it.place ? '<div class="bp">場所：' + esc(String(it.place).replace(/\s*全体/g, '')) + '</div>' : '') +
             (it.steps && it.steps.length ? '<div class="bs">' + (all ? '工程：全部' : esc(it.steps.join('・'))) + '</div>' : '') +
             (it.rep ? '<span class="br' + (/できなかった|未回答|報告なし/.test(it.rep) ? ' no' : '') + '">' + esc(it.rep) + '</span>' : '');
         }).join('<hr style="border:0;border-top:1px dashed #d5dde3;margin:4px 0">') + '</td>';
