@@ -383,13 +383,6 @@ td.n,th.n{text-align:center;white-space:nowrap}
     <div class="meHead"><span class="nm" id="meName"></span><span class="chip" id="meState"></span></div>
     <div class="times" id="meTimes"></div>
     <div class="acts" id="meActs"></div>
-    <!-- 指示を確認しないまま働いて、もう帰るとき：来た時刻を入れて、退勤の報告へ -->
-    <div class="snapBox" id="lateBox" style="display:none">
-      <h3>今日、来た時刻を入れてください</h3>
-      <div class="note">指示を確認していないので、まだ出勤になっていません。ここで入れた時刻は、社長が確かめます。</div>
-      <input type="time" id="lateTime" aria-label="来た時刻" style="margin-top:8px">
-      <div class="row"><button class="sub" type="button" id="lateCancel">やめる</button><button class="primary" type="button" id="lateGo">退勤の報告へ</button></div>
-    </div>
     <!-- メモ・写真で報告（業務中）。メモだけ・写真だけ・両方のどれでも送れる -->
     <div class="snapBox" id="snapBox" style="display:none">
       <h3>メモ・写真で報告</h3>
@@ -959,7 +952,7 @@ function pvApi(action, d) {
   } else if (action === 'punch') {
     punch(d.type); p.state = {'出勤': '勤務中', '休憩開始': '休憩中', '休憩終了': '勤務中'}[d.type]; msg = d.type + 'しました（' + t + '）';
     if (d.type === '休憩開始') p.askBreak = false;
-  } else if (action === 'lateOut' || action === 'readTimeout') msg = '';
+  } else if (action === 'readTimeout') msg = '';
   else if (action === 'sendSnap') { p.snaps.push(t); msg = '報告を送りました（' + t + '）。'; }
   else if (action === 'sendPest') {
     p.ask.pests.push({time: t, kind: d.pest.kind === 'そのほか' ? 'そのほか：' + d.pest.other : d.pest.kind, houses: d.pest.houses.join('、'), degree: d.pest.degree});
@@ -968,8 +961,7 @@ function pvApi(action, d) {
     msg = (p.report ? '報告を直しました' : '報告を送りました') + '（' + t + '）。\nおつかれさまでした。';
     p.report = {progress: d.progress, checks: [], work: d.work, time: t, auto: false, pest: d.pest || (p.report && p.report.pest) || null, voice: null};
   } else if (action === 'clockOut') {
-    if (d.inTime) p.punches.push({type: '出勤', time: d.inTime.replace(/^0/, '')});
-    punch('退勤'); p.state = '退勤済み'; p.openedAt = ''; delete p.lateIn;
+    punch('退勤'); p.state = '退勤済み'; p.openedAt = '';
     // 見本では働いていないので、勤務時間は出さない
     p.workMin = 0; p.breakMin = d.breakMin || 0;
     msg = '退勤しました（' + t + '）。今日の勤務は◯時間◯分（休憩' + p.breakMin + '分）です。おつかれさまでした。';
@@ -1061,11 +1053,9 @@ function renderMe() {
     acts['出勤前'] = reading ? '<div class="warn" style="font-size:20px">まだ出勤になっていません。<br>下の指示を読んで、一番下の「指示を確認して出勤する」を押してください。</div>' :
       (me.openedAt ? '<div class="warn" style="font-size:20px">まだ出勤になっていません。<br>' + esc(me.openedAt) + ' に指示を開きましたが、確認がまだです。</div>' : '') +
       '<button class="act a-in" type="button" data-act="読む">今日の指示を読む →</button>' +
-      '<div class="note">指示を確認すると、出勤になります。読んでいる時間も勤務に入ります。</div>' +
-      '<button class="sub" type="button" data-act="遅れ">確認を忘れて働いた（もう帰る）</button>';
+      '<div class="note">指示を確認すると、出勤になります。読んでいる時間も勤務に入ります。</div>';
   }
   $('meActs').innerHTML = acts[me.state] || '';
-  $('lateBox').style.display = 'none';
   $('snapBox').style.display = 'none'; $('mePestBox').style.display = 'none';
   var sent = [];
   if (me.report) sent.push('✓ 今日の報告を ' + me.report.time + ' に送りました');
@@ -1303,7 +1293,6 @@ $('meActs').addEventListener('click', function (e) {
   var act = b.dataset.act;
   if (act === '退勤' || act === '報告') { openOut(); return; }
   if (act === '読む') { openRead(); return; }
-  if (act === '遅れ') { openLate(); return; }
   if (act === '写真') { openSnapBox(); return; }
   if (act === '病害虫') { openMePest(); return; }
   api('punch', {name: who, pin: pin, type: act}).then(function (r) {
@@ -1327,24 +1316,6 @@ function openRead(from) {
     setTimeout(function () { $('instCard').scrollIntoView({behavior: 'smooth'}); }, 400);
   }, function (e) { setMsg('meStatus', e.message, true); });
 }
-// 確認しないまま働いて、もう帰るとき
-function openLate() {
-  var t = me.openedAt ? me.openedAt.split(':') : null;
-  $('lateTime').value = t ? pad2(t[0]) + ':' + t[1] : '';
-  $('lateBox').style.display = ''; setMsg('meStatus', '');
-  $('lateBox').scrollIntoView({behavior: 'smooth', block: 'center'});
-}
-$('lateCancel').addEventListener('click', function () { $('lateBox').style.display = 'none'; setMsg('meStatus', ''); });
-$('lateGo').addEventListener('click', function () {
-  var v = $('lateTime').value;
-  if (!v) { setMsg('meStatus', '来た時刻を入れてください。', true); return; }
-  api('lateOut', {name: who, pin: pin, inTime: v}).then(function (r) {
-    me = r.person; me.lateIn = v; me.loadedAt = Date.now();
-    var d = new Date(), a = v.split(':');
-    me.workedMin = Math.max(0, d.getHours() * 60 + d.getMinutes() - Number(a[0]) * 60 - Number(a[1]));
-    openOut();
-  }, function (e) { setMsg('meStatus', e.message, true); });
-});
 $('meConfirm').addEventListener('click', function (e) {
   if (!e.target.closest('#confirmBtn')) return;
   // まだ押していない「分かりました」があれば、そこへ動かす
@@ -1564,7 +1535,6 @@ setInterval(outTick, 1000);
 function outData() {
   var data = {name: who, pin: pin, progress: outProg.map(function (p) { return {name: p.name, place: p.place, priority: p.priority, status: p.status, note: p.note, steps: p.rep}; }),
     checks: me.checks.map(function (c, i) { return {name: c, done: document.querySelector('[data-c="' + i + '"]').checked}; }), work: $('outWork').value};
-  if (me.lateIn) data.inTime = me.lateIn;
   if (outSnap) { data.snap = photoData(outSnap); data.snap.note = $('outSnapNote').value; }
   if (outPestAsk()) data.pest = {asked: true, answer: outPest.answer, list: outPest.answer === 'yes' ? outPest.list.map(pestSend) : []};
   if (outVoice) data.voice = {q: outVoice.q, type: outVoice.type, answer: outVoice.answer, vars: outVoice.answer === 'yes' ? outVoice.vars : [],
